@@ -1,0 +1,42 @@
+# Transient agent working material — excluded once this is a git repository.
+agent/scratch/
+
+# OS noise
+.DS_Store
+
+*.m4a
+test-ot-*
+
+models/
+scratch/
+
+# slice-retry incident archives (private audio/metadata)
+transcripts/incident-slice1-*/
+
+# Private decoded meeting audio used by MLX experiments.
+transcripts/mlx4-slices/
+
+# Experiment code is tracked; their runtime artifacts are not.
+experiments/**/.venv/
+experiments/**/models/
+__pycache__/
+
+# Experiment logs (may contain run noise; never commit)
+experiments/**/*.log
+
+# Live prototype session recordings (private audio + words; opt-in --save-audio)
+transcripts/live-sessions/
+
+# Private demo outputs (audio, transcripts, video)
+transcripts/demo/
+
+# Private 2x2 noise stress-test audio + transcript JSONs (2026-11-23)
+transcripts/noise-2x2/
+
+# Own-voice enrollment (biometric: voice clips + names; local only)
+transcripts/voices/
+
+# Local security scan outputs and scratch workspace
+.scan-results/
+project/scratch/
+experiments/fluid-mlx-20261122/src/

@@ -1,0 +1,46 @@
+# Ideal state — goal 2: local speaker-attributed meeting transcription
+# One ISA.md criterion per box; phase order is load-bearing (offline before NRT).
+direction: right
+
+Meeting {
+  shape: person
+  label: "Meeting\n(91 min, 3 speakers)"
+}
+Audio: "Meeting recording\n(16 kHz mono, private)" {
+  shape: stored_data
+}
+
+Phase1 {
+  label: "Phase 1 — offline (foundation)\nISC-01..07"
+  Diar: "Diarization\nNemotron-3-Diarization on MPS\n(100M, Sortformer; ISC-01 gate)"
+  Align: "Alignment\nper speaker-RUN or forced align\n(method: open decision O4"
+  Text: "Parakeet Ultra text\nHex live stream / CLI full run"
+  Final: "Final transcript\nspeaker-attributed,\nlabels global to the meeting" {
+    shape: document
+  }
+  Human: "Human spot-check\nboundaries + labels + count\n(ISC-03/04/06/07)" {
+    shape: person
+  }
+  Diar -> Align
+  Text -> Align
+  Align -> Final
+  Final -> Human: "accept or reject\n(O1 quality bar)"
+}
+
+Phase2 {
+  label: "Phase 2 — live, deferred (ISC-08)\nstarts only after Phase 1 is verified"
+  Live: "Live text in Hex\n(Parakeet Ultra)"
+  Follow: "Streaming diarization\n+ tentative utterance-level tags\n(Multitalker Parakeet candidate)"
+  Live -> Follow
+}
+
+Constraints: "Constraints: fully local (F1), uv envs, private data\n(C3), resource ceiling (C5), no DGX without scope (F4)" {
+  style.fill: "#fff8e1"
+}
+
+Meeting -> Audio: "records"
+Audio -> Phase1.Diar: "full recording"
+Audio -> Phase1.Text
+Audio -> Phase2.Live: "microphone / stream"
+Audio -> Phase2.Follow
+Phase1.Final - Phase2.Follow: "refines tentative tags\nglobal identities"

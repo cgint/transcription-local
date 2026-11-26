@@ -1,0 +1,17 @@
+[project]
+name = "demo-page"
+version = "0.1.0"
+description = "Recording -> offline HTML demo (speaker bars + coloured words) -> MP4"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "mlx==0.32.4",
+    "mlx-audio[stt] @ git+https://github.com/Blaizzy/mlx-audio.git@92decb7577878ef8e9274c1a7e33084760be03aa",
+    "numpy",
+    "playwright>=1.58,<1.60",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest>=8"]

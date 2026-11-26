@@ -1,0 +1,14 @@
+direction: down
+
+live: "Stage 1\nLive server holds shared lock"
+replay: "Replay mode\nServer holds exclusive lock"
+browser: "Replay & Takes\nChoose WAV and recipe"
+worker: "One worker process\nIsolate if requested, then decode"
+takes: "Private take.json\nOptional isolated.wav"
+review: "Compare or vote A/B"
+
+live -- replay: "Mutually exclusive on this host"
+browser -> replay: "HTTP"
+replay -> worker: "Immutable WAV and recipe"
+worker -> takes
+takes -> review

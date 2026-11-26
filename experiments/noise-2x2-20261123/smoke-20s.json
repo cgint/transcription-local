@@ -1,0 +1,29 @@
+{
+  "20s-raw": {
+    "ultra": {
+      "n_words": 52,
+      "decode_s": 0.1,
+      "rtf": 0.005
+    },
+    "fluid": {
+      "n_words": 50,
+      "decode_s": 0.18,
+      "rtf": 0.0089
+    }
+  },
+  "20s-inworld": {
+    "ultra": {
+      "n_words": 53,
+      "decode_s": 0.1,
+      "rtf": 0.005
+    },
+    "fluid": {
+      "n_words": 51,
+      "decode_s": 0.18,
+      "rtf": 0.0092
+    }
+  },
+  "dropped_raw_words_ultra": 1,
+  "dropped_raw_word_pct_ultra": 1.92,
+  "wer_isolated_vs_raw_ultra_pct": 5.77
+}

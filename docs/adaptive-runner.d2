@@ -1,0 +1,52 @@
+direction: down
+title: "Adaptive Interval Runner — Process (2026-11-14)" {near: top-center}
+
+Grid {
+  g1: "Base grid: 19 x 300 s intervals (sample-exact, full wave)"
+  g2: "Pilot 0-300 s: adopted from prior EOS run (fail-closed checks)"
+}
+
+Loop {
+  l0: "Pick next pending interval (BFS order)"
+  l1: "Slice WAV from full_16k.wav (no-clobber)"
+  l2: "run_label: supervised inference (1 child at a time)"
+  l3: "Supervisor guards: RSS 120 GiB, swap, pressure, disk"
+  l4 {
+    shape: diamond
+    label: "Outcome"
+  }
+  ok: "EOS + no loop\n-> success (ledger + seam note)"
+  split: "loop / non-EOS\n(depth < 2)\n-> split into 2 children\n(parent = superseded)"
+  unres: "loop / non-EOS at 75 s\n-> unresolved (gap in coverage)"
+  halt: "resource breach / preflight fail\n-> HALT, persist state, exit 2"
+}
+
+Out {
+  o1: "ledger.jsonl (append-only, stats only)"
+  o2: "seam_notes.json (measured RMS, no invented timing)"
+  o3: "transcripts/test-ot-*-adaptive-*.md (private)"
+  o4: "combined transcript (chunk-namespaced tags, gap status)"
+}
+
+Grid.g1 -> Loop.l0
+Grid.g2 -> Loop.l0: "interval 1 settled"
+Loop.l0 -> Loop.l1
+Loop.l1 -> Loop.l2
+Loop.l2 -> Loop.l3
+Loop.l3 -> Loop.l4
+Loop.l4 -> Loop.ok: "clean"
+Loop.l4 -> Loop.split: "model pathology"
+Loop.l4 -> Loop.unres: "min depth"
+Loop.l4 -> Loop.halt: "guard breach"
+Loop.ok -> Loop.l0: "next interval"
+Loop.split -> Loop.l0: "children queued"
+Loop.unres -> Loop.l0: "siblings continue"
+Loop.halt -> Halt: "NO RETRY" {label: "operator decision"}
+Halt: "Run stopped" {shape: step}
+Loop.ok -> Out.o1
+Loop.split -> Out.o1
+Loop.unres -> Out.o1
+Loop.halt -> Out.o1
+Loop.l3 -> Out.o3: "published outputs"
+Out.o1 -> Out.o4
+Out.o2 -> Out.o4

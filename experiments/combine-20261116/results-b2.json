@@ -1,0 +1,310 @@
+{
+  "leaves_done": 25,
+  "leaves_preserved": 17,
+  "agreement_b2_vs_b1": 0.8897597042513863,
+  "turns_b1_part": 478,
+  "turns_b2": 421,
+  "per_leaf": [
+    {
+      "n": 0,
+      "words": 788,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 80.2,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 1,
+      "words": 835,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 154.0,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 2,
+      "words": 723,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 199.0,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 3,
+      "words": 776,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 173.3,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 4,
+      "words": 798,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 178.0,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 5,
+      "words": 781,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 248.0,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 6,
+      "words": 356,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 109.2,
+      "tok_diff": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "n": 7,
+      "words": 337,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 110.1,
+      "tok_diff": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "n": 8,
+      "words": 697,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 182.4,
+      "tok_diff": [
+        0,
+        2,
+        26
+      ]
+    },
+    {
+      "n": 9,
+      "words": 716,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 184.2,
+      "tok_diff": [
+        8,
+        1,
+        39
+      ]
+    },
+    {
+      "n": 10,
+      "words": 663,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 193.9,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 11,
+      "words": 745,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 209.0,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 12,
+      "words": 657,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 214.7,
+      "tok_diff": [
+        5,
+        1,
+        31
+      ]
+    },
+    {
+      "n": 13,
+      "words": 657,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 167.5,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 14,
+      "words": 391,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 93.9,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 15,
+      "words": 418,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 103.6,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 16,
+      "words": 673,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 212.1,
+      "tok_diff": [
+        0,
+        0,
+        7
+      ]
+    },
+    {
+      "n": 17,
+      "words": 205,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 56.9,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 18,
+      "words": 95,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 27.3,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 19,
+      "words": 87,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 23.8,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 20,
+      "words": 188,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 49.6,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 21,
+      "words": 151,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 38.6,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "n": 22,
+      "words": 788,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 219.5,
+      "tok_diff": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "n": 23,
+      "words": 785,
+      "preserved": false,
+      "finish": "stop",
+      "secs": 176.3,
+      "tok_diff": [
+        0,
+        0,
+        12
+      ]
+    },
+    {
+      "n": 24,
+      "words": 215,
+      "preserved": true,
+      "finish": "stop",
+      "secs": 51.3,
+      "tok_diff": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "roundtrip_agreement": 0.8707584155738813
+}

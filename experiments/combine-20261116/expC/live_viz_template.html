@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root { --c1: var(--chart-1); --c2: var(--chart-2); --c3: var(--chart-3); }
+body { margin: 0; font-family: var(--font-sans); }
+.top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; padding: 5px 10px; border: 0; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.seg button.on { background: var(--secondary); color: var(--foreground); }
+.hint { font-size: 12px; color: var(--muted-foreground); }
+audio { width: 100%; height: 34px; }
+.tl { position: relative; height: 40px; margin: 6px 0 10px; background: var(--secondary); border-radius: 4px; cursor: pointer; }
+.tl b { position: absolute; height: 10px; border-radius: 2px; opacity: .35; }
+.tl b.past { opacity: 1; }
+.tl u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--foreground); }
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lane { border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; min-width: 0; }
+.lane h4 { margin: 0; padding: 8px 10px; font-size: 13px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); }
+.lane h4 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.lane h4 .talk { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; opacity: 0; transition: opacity .15s; }
+.lane h4 .talk.on { opacity: 1; }
+.body { height: 300px; overflow-y: auto; padding: 8px 10px; font-size: 14px; line-height: 1.5; scroll-behavior: smooth; }
+.body p { margin: 0 0 8px; padding-left: 8px; border-left: 3px solid color-mix(in srgb, var(--lc) 45%, transparent); color: var(--muted-foreground); }
+.body p.cur { color: var(--lc); border-left-color: var(--lc); }
+.body p:not(.vis) { display: none; }
+.w { display: none; }
+.w.vis { display: inline; }
+.w.now { border-radius: 3px; background: color-mix(in srgb, var(--lc) 30%, transparent); }
+.incoming { min-height: 26px; margin-top: 8px; padding: 6px 10px; border: 1px dashed var(--border); border-radius: var(--radius); font-size: 13px; color: var(--muted-foreground); }
+.incoming .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-right: 8px; }
+.incoming .w.vis { opacity: .75; }
+</style></head><body>
+<div class="top">
+  <div class="seg" id="modes"></div>
+  <span class="hint" id="hint"></span>
+</div>
+<audio id="a" controls preload="auto" src="data:audio/mp4;base64,__AUDIO__"></audio>
+<div class="tl" id="tl"><u id="ph"></u></div>
+<div class="lanes" id="lanes"></div>
+<div class="incoming" id="inc"><span class="lbl">being attributed…</span><span id="incw"></span></div>
+<script>
+const W = __WORDS__, SPK = __SPK__, MODES = __MODES__, DUR = __DUR__, T0 = __T0__;
+const COL = { S1: "var(--c1)", S2: "var(--c2)", S3: "var(--c3)" };
+const a = document.getElementById("a"), lanesEl = document.getElementById("lanes"), tl = document.getElementById("tl"),
+      ph = document.getElementById("ph"), incw = document.getElementById("incw"), hint = document.getElementById("hint");
+let mode = "off", items = [];
+const fmt = s => { s += T0; return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+
+function build() {
+  lanesEl.innerHTML = ""; incw.innerHTML = ""; tl.querySelectorAll("b").forEach(b => b.remove()); items = [];
+  const lane = {}, last = {};
+  for (const s of ["S1", "S2", "S3"]) {
+    const d = document.createElement("div"); d.className = "lane"; d.style.setProperty("--lc", COL[s]);
+    d.innerHTML = `<h4><i style="background:${COL[s]}"></i>${SPK[s]}<span class="talk" style="background:${COL[s]}"></span></h4><div class="body"></div>`;
+    lanesEl.appendChild(d); lane[s] = { body: d.querySelector(".body"), talk: d.querySelector(".talk"), p: null };
+  }
+  let prevSpk = null, runStart = null;
+  W.forEach((w, i) => {
+    const [lab, known] = mode === "off" ? [w.off, w.s] : (w[mode] || [null, w.e]);
+    const it = { w, lab, known, appear: mode === "off" ? w.s : w.e + __TEXTDELAY__ };
+    if (lab && lane[lab]) {
+      const L = lane[lab];
+      if (last[lab] !== i - 1 || !L.p) { L.p = document.createElement("p"); L.body.appendChild(L.p); }
+      last[lab] = i;
+      const sp = document.createElement("span"); sp.className = "w"; sp.textContent = w.w + " "; L.p.appendChild(sp);
+      it.el = sp; it.p = L.p; it.L = L;
+    }
+    if (mode !== "off") { const sp = document.createElement("span"); sp.className = "w"; sp.textContent = w.w + " "; incw.appendChild(sp); it.inc = sp; }
+    items.push(it);
+    // timeline bars: merge consecutive same-speaker words
+    if (lab !== prevSpk || (runStart && w.s - runStart.e > 1.0)) {
+      if (lab && COL[lab]) { const b = document.createElement("b"); b.dataset.s = w.s; b.style.background = COL[lab];
+        b.style.top = (["S1", "S2", "S3"].indexOf(lab) * 13 + 2) + "px"; tl.appendChild(b); runStart = { el: b, s: w.s, e: w.e }; }
+      else runStart = null;
+      prevSpk = lab;
+    }
+    if (runStart && lab) { runStart.e = w.e; runStart.el.style.left = (runStart.s / DUR * 100) + "%"; runStart.el.style.width = Math.max(0.3, (runStart.e - runStart.s) / DUR * 100) + "%"; }
+  });
+  document.getElementById("inc").style.display = mode === "off" ? "none" : "block";
+  const m = MODES.find(m => m[0] === mode);
+  hint.textContent = mode === "off" ? "Words appear as spoken; colour = speaker (offline pass, human-checked)."
+    : "Grey = text known, speaker not yet; moves into a lane when the live speaker label arrives.";
+  update(true);
+}
+
+function update(force) {
+  const t = a.currentTime;
+  ph.style.left = (t / DUR * 100) + "%";
+  tl.querySelectorAll("b").forEach(b => b.classList.toggle("past", +b.dataset.s <= t));
+  const talking = {};
+  const touched = new Set();
+  for (const it of items) {
+    const labelled = t >= it.known && t >= it.appear;
+    if (it.el) {
+      const vis = labelled; if (it.el.classList.contains("vis") !== vis) { it.el.classList.toggle("vis", vis); touched.add(it.L); }
+      const now = t >= it.w.s && t < it.w.e + 0.15; it.el.classList.toggle("now", now && vis);
+    }
+    if (it.inc) it.inc.classList.toggle("vis", t >= it.appear && !(it.el && labelled) && t - it.appear < 8);
+    if (it.lab && t >= it.w.s && t < it.w.e + 0.3 && t >= it.known) talking[it.lab] = true;
+  }
+  document.querySelectorAll(".lane").forEach((d, k) => d.querySelector(".talk").classList.toggle("on", !!talking[["S1", "S2", "S3"][k]]));
+  if (touched.size || force) document.querySelectorAll(".body p").forEach(p => p.classList.toggle("vis", !!p.querySelector(".w.vis")));
+  document.querySelectorAll(".body").forEach(b => { const ps = b.querySelectorAll("p.vis"); b.querySelectorAll("p.cur").forEach(p => p.classList.remove("cur")); if (ps.length) ps[ps.length - 1].classList.add("cur"); });
+  for (const L of touched) L.body.scrollTop = L.body.scrollHeight;
+  if (force) document.querySelectorAll(".lane .body").forEach(b => b.scrollTop = b.scrollHeight);
+}
+
+MODES.forEach(([k, label]) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { mode = k;
+  document.querySelectorAll("#modes button").forEach(x => x.classList.toggle("on", x === b)); build(); }; document.getElementById("modes").appendChild(b); });
+const INITMODE = "__MODE__"; const startBtn = [...document.querySelectorAll("#modes button")][Math.max(0, MODES.findIndex(m => m[0] === INITMODE))]; startBtn.classList.add("on"); mode = MODES[Math.max(0, MODES.findIndex(m => m[0] === INITMODE))][0];
+tl.addEventListener("click", e => { const r = tl.getBoundingClientRect(); a.currentTime = (e.clientX - r.left) / r.width * DUR; update(true); });
+let raf; const loop = () => { update(false); raf = requestAnimationFrame(loop); };
+a.addEventListener("play", () => { cancelAnimationFrame(raf); loop(); });
+a.addEventListener("pause", () => cancelAnimationFrame(raf));
+a.addEventListener("seeked", () => update(true));
+build();
+const INIT = __INIT__;
+if (INIT) { const go = () => { a.currentTime = INIT; update(true); }; a.readyState >= 1 ? go() : a.addEventListener("loadedmetadata", go, { once: true }); }
+</script></body></html>

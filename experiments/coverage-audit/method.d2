@@ -1,0 +1,11 @@
+pipeline: {
+  direction: right
+  read: "Read A (part1, 0-1832.42 s), P (Parakeet full), G (Gemini ref)"
+  norm: "Normalize: lowercase, strip punctuation; strip <spk:N> tags from A"
+  match: "difflib opcodes A vs P and A vs G: matched tokens, max run, >=5 / >=50 runs, A-side run positions"
+  loop: "Repetition: trigram rate, max 8-gram count, per-window tag density"
+  time: "Timestamp scan + duration check (M4A duration vs 6 x ~1000 s chunks)"
+  rate: "Word-rate: A wpm over interval vs P/G wpm over full recording"
+  stats: "Stats-only JSON (no transcript text, no names)"
+  read -> norm -> match -> loop -> time -> rate -> stats
+}

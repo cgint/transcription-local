@@ -1,0 +1,4 @@
+title = "transcription-local gitleaks config"
+
+[extend]
+useDefault = true

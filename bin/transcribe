@@ -1,0 +1,281 @@
+#!/usr/bin/env bash
+# transcribe — local file speech-to-text via the Hex runtime (Parakeet Ultra Q8, Metal).
+#
+# Usage: transcribe <audio-file> [--model <model-id>] [--chunk <seconds>]
+#
+# --model defaults to parakeet_ultra (this tool's own fixed default), NOT the
+# Hex app's currently-selected model: hex transcribe's own --model default is
+# "the selected model", a mutable app-level setting, which would make this
+# tool's output silently change if the app's model is switched.
+#
+# The Hex runtime caps its WAV input at 64 MiB and at 1048 s of audio.
+# A 16 kHz mono WAV is 32 000 bytes per second, so each chunk must be
+# <= TRANSCRIBE_CHUNK (default 1000 s = ~16 min) to stay safely under both.
+# The input is split into equal-length chunks, each converted to 16 kHz mono
+# WAV and transcribed separately; the parts are concatenated with
+# "--- part N ---" separators (mirroring the reference tool's output convention).
+#
+# Scratch ownership: the pipeline always creates a unique owned subdirectory
+# (via mktemp -d) as the working area. If TRANSCRIBE_SCRATCH is supplied it is
+# used as the parent and the owned dir is created inside it; otherwise the
+# owned dir is a fresh mktemp -d. This means ffmpeg never writes to a
+# predictable path that could overwrite another process's file, and cleanup
+# only touches files inside the owned dir (rm -f on explicit paths, never
+# rm -rf). Pre-existing files in a user-supplied scratch parent are untouched.
+#
+# Atomic no-clobber publication: the assembled transcript is written to a
+# unique temp file created inside OUT_DIR (guaranteeing the same filesystem as
+# the destination, which link(2) requires), then hard-linked onto the output
+# path with link(2). link(2) is atomic: if the destination already exists
+# (created by a concurrent writer in the TOCTOU window) it fails with EEXIST
+# and the existing file is preserved. The temp file is unlinked afterwards.
+#
+# Fractional-safe chunk count: the integer part is divided by the chunk length,
+# and an extra final (partial) chunk is added if the integer remainder is
+# nonzero OR any fractional digit is nonzero. This is not the integer ceiling
+# (d+c-1)/c, which truncates a fractional remainder (1000.1 s / 1000 -> 1).
+#
+# Exit codes:
+#   0  transcript written to ./transcripts/<stem>_transcript.md
+#   1  missing or unreadable input file
+#   2  usage error
+#   3  audio conversion to 16 kHz mono WAV failed, or duration could not be read
+#   4  inference failed (model not installed, runtime error, or empty output),
+#      a scratch/output directory could not be created, publication failed,
+#      python3 is missing, or the output path is a dangling symlink
+#   5  transcript already exists (refusing to overwrite)
+#
+# Environment overrides:
+#   HEX_BIN            path to the hex runtime binary (default: /Applications/Hex.app/Contents/MacOS/hex)
+#   TRANSCRIBE_OUT     output directory (default: ./transcripts)
+#   TRANSCRIBE_SCRATCH parent directory for the owned scratch subdir (default: system temp)
+#   TRANSCRIBE_CHUNK   chunk length in seconds (default: 1000, i.e. ~16 min; hex transcribe caps WAVs at 1048 s)
+set -u
+
+HEX_BIN="${HEX_BIN:-/Applications/Hex.app/Contents/MacOS/hex}"
+
+usage() {
+  echo "Usage: transcribe <audio-file> [--model <model-id>] [--chunk <seconds>]" >&2
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  usage
+  exit 2
+fi
+
+if [[ $# -lt 1 ]]; then
+  usage
+  exit 2
+fi
+
+INPUT="$1"
+shift || true
+
+MODEL="parakeet_ultra"
+CHUNK="${TRANSCRIBE_CHUNK:-1000}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --model)
+      if [[ $# -lt 2 ]]; then
+        echo "transcribe: --model requires a value" >&2
+        exit 2
+      fi
+      MODEL="$2"
+      shift 2
+      ;;
+    --chunk)
+      if [[ $# -lt 2 ]]; then
+        echo "transcribe: --chunk requires a value" >&2
+        exit 2
+      fi
+      CHUNK="$2"
+      shift 2
+      ;;
+    *)
+      echo "transcribe: unexpected argument: $1" >&2
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+if [[ ! "$CHUNK" =~ ^[0-9]+$ ]] || [[ "$CHUNK" -lt 1 ]]; then
+  echo "transcribe: --chunk must be a positive integer number of seconds" >&2
+  exit 2
+fi
+
+if [[ ! -e "$INPUT" ]]; then
+  echo "transcribe: input file not found: $INPUT" >&2
+  exit 1
+fi
+if [[ ! -r "$INPUT" ]]; then
+  echo "transcribe: input file not readable: $INPUT" >&2
+  exit 1
+fi
+if [[ ! -x "$HEX_BIN" ]]; then
+  echo "transcribe: hex runtime not found or not executable: $HEX_BIN" >&2
+  exit 4
+fi
+
+# python3 is required for the atomic link(2) publication helper.
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "transcribe: python3 is required for atomic publication but was not found" >&2
+  exit 4
+fi
+
+STEM="$(basename "$INPUT")"
+STEM="${STEM%.*}"
+OUT_DIR="${TRANSCRIBE_OUT:-transcripts}"
+OUT_FILE="$OUT_DIR/${STEM}_transcript.md"
+
+if ! mkdir -p "$OUT_DIR" 2>/dev/null; then
+  echo "transcribe: could not create output directory: $OUT_DIR" >&2
+  exit 4
+fi
+
+if [[ -e "$OUT_FILE" ]]; then
+  # A dangling symlink at the destination is not a real transcript: link(2)
+  # refuses it with EEXIST (it does not follow the link), so classify it
+  # distinctly from a genuine existing file (exit 5, refuse to overwrite).
+  if [[ -L "$OUT_FILE" && ! -e "$OUT_FILE" ]]; then
+    echo "transcribe: dangling symlink at output path, refusing to publish: $OUT_FILE" >&2
+    exit 4
+  fi
+  echo "transcribe: transcript already exists, refusing to overwrite: $OUT_FILE" >&2
+  exit 5
+fi
+
+# Owned scratch: always a unique mktemp -d subdirectory. If a parent is
+# supplied, create the owned dir inside it; otherwise use the system temp.
+# Cleanup removes only files inside the owned dir and then rmdirs it.
+if [[ -n "${TRANSCRIBE_SCRATCH:-}" ]]; then
+  SCRATCH_PARENT="$TRANSCRIBE_SCRATCH"
+  if ! mkdir -p "$SCRATCH_PARENT" 2>/dev/null; then
+    echo "transcribe: could not create scratch parent directory: $SCRATCH_PARENT" >&2
+    exit 4
+  fi
+  SCRATCH="$(mktemp -d "$SCRATCH_PARENT"/transcribe.XXXXXX 2>/dev/null)" || {
+    echo "transcribe: could not create owned scratch directory under: $SCRATCH_PARENT" >&2
+    exit 4
+  }
+else
+  SCRATCH="$(mktemp -d 2>/dev/null)" || {
+    echo "transcribe: could not create owned scratch directory" >&2
+    exit 4
+  }
+fi
+
+# Cleanup: remove only the files inside the owned scratch dir, then rmdir it.
+# The owned dir is always created by this run (mktemp -d), so removing its
+# contents and the dir itself never touches a pre-existing file.
+# Guarded: early-exit paths fire the trap before SCRATCH is set; the guard
+# makes the trap a no-op in that case.
+cleanup() {
+  local scratch="${SCRATCH:-}"
+  [[ -z "$scratch" ]] && return 0
+  rm -f "$scratch"/* 2>/dev/null
+  rmdir "$scratch" 2>/dev/null
+}
+trap cleanup EXIT
+
+DURATION="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$INPUT" 2>/dev/null)"
+if [[ -z "$DURATION" ]]; then
+  echo "transcribe: could not read audio duration for: $INPUT" >&2
+  exit 3
+fi
+
+# Fractional-safe ceiling: add an extra chunk if the integer remainder is
+# nonzero OR any fractional digit is nonzero. (d+c-1)/c is only an integer
+# ceiling and truncates a fractional remainder (1000.1 s / 1000 -> 1).
+FLOOR="${DURATION%.*}"
+FRAC="${DURATION#*.}"
+N_CHUNKS=$(( FLOOR / CHUNK ))
+REMAINING=$(( FLOOR % CHUNK ))
+HAS_FRAC=0
+if [[ -n "$FRAC" && "$FRAC" != "000000" ]]; then
+  HAS_FRAC=1
+fi
+if [[ "$REMAINING" -ne 0 || "$HAS_FRAC" -eq 1 ]]; then
+  N_CHUNKS=$(( N_CHUNKS + 1 ))
+fi
+if [[ "$N_CHUNKS" -lt 1 ]]; then
+  echo "transcribe: could not compute chunk count from duration $DURATION" >&2
+  exit 3
+fi
+echo "transcribe: duration=${DURATION}s chunk=${CHUNK}s -> $N_CHUNKS part(s)" >&2
+
+for ((i=1; i<=N_CHUNKS; i++)); do
+  OFFSET=$(( (i - 1) * CHUNK ))
+  WAV="$SCRATCH/part${i}.wav"
+  PART_OUT="$SCRATCH/part${i}.txt"
+
+  echo "transcribe: part $i/$N_CHUNKS converting (offset ${OFFSET}s)..." >&2
+  if ! ffmpeg -y -hide_banner -loglevel error -ss "$OFFSET" -t "$CHUNK" -i "$INPUT" \
+      -ar 16000 -ac 1 -c:a pcm_s16le "$WAV" 2> "$SCRATCH/part${i}.convert.stderr"; then
+    echo "transcribe: audio conversion failed for part $i of: $INPUT" >&2
+    cat "$SCRATCH/part${i}.convert.stderr" >&2
+    exit 3
+  fi
+
+  MODEL_ARGS=(--model "$MODEL")
+
+  echo "transcribe: part $i/$N_CHUNKS transcribing (model=${MODEL})..." >&2
+  if ! "$HEX_BIN" transcribe ${MODEL_ARGS[@]:+"${MODEL_ARGS[@]}"} "$WAV" \
+      > "$PART_OUT" 2> "$SCRATCH/part${i}.stderr"; then
+    echo "transcribe: inference failed for part $i of: $INPUT" >&2
+    cat "$SCRATCH/part${i}.stderr" >&2
+    exit 4
+  fi
+
+  if [[ ! -s "$PART_OUT" ]]; then
+    echo "transcribe: part $i produced no text for: $INPUT" >&2
+    exit 4
+  fi
+done
+
+# Atomic no-clobber publication: assemble the transcript in a unique temp file
+# created inside OUT_DIR (same filesystem as the destination, which link(2)
+# requires), then hard-link it onto the output path. link(2) is atomic: if the
+# destination already exists (a concurrent writer landed in the TOCTOU window)
+# it fails with EEXIST and the existing file is preserved. The temp file is
+# unlinked afterwards (the hard link keeps the destination alive).
+FINAL_TMP="$(mktemp "$OUT_DIR"/.${STEM}.final.XXXXXX 2>/dev/null)" || {
+  echo "transcribe: could not create assembly temp file in: $OUT_DIR" >&2
+  exit 4
+}
+if ! {
+  for ((i=1; i<=N_CHUNKS; i++)); do
+    if [[ $i -gt 1 ]]; then
+      echo ""
+      echo "--- part $i ---"
+    fi
+    cat "$SCRATCH/part${i}.txt"
+  done
+} > "$FINAL_TMP"; then
+  echo "transcribe: failed to assemble transcript into: $FINAL_TMP" >&2
+  rm -f "$FINAL_TMP"
+  exit 4
+fi
+
+if ! python3 -c "import os,sys;os.link(sys.argv[1],sys.argv[2])" "$FINAL_TMP" "$OUT_FILE" 2> "$SCRATCH/publish.stderr"; then
+  # A dangling symlink at the destination makes link(2) fail with EEXIST
+  # (link does not follow the link); classify it as an invalid destination.
+  if [[ -L "$OUT_FILE" && ! -e "$OUT_FILE" ]]; then
+    echo "transcribe: dangling symlink at output path, refusing to publish: $OUT_FILE" >&2
+    rm -f "$FINAL_TMP"
+    exit 4
+  fi
+  if [[ -e "$OUT_FILE" ]]; then
+    echo "transcribe: transcript appeared before publication, refusing to overwrite: $OUT_FILE" >&2
+    rm -f "$FINAL_TMP"
+    exit 5
+  fi
+  echo "transcribe: failed to publish transcript: $OUT_FILE" >&2
+  cat "$SCRATCH/publish.stderr" >&2
+  rm -f "$FINAL_TMP"
+  exit 4
+fi
+
+rm -f "$FINAL_TMP"
+echo "transcribe: wrote $OUT_FILE" >&2
+exit 0

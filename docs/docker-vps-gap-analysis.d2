@@ -1,0 +1,21 @@
+direction: down
+
+today: "**Today (Mac, Metal)**" {
+  t1: "mlx-audio: Parakeet v3 (fp32)\nre-decode 10 s every 0.5 s"
+  t2: "mlx-audio: Nemotron-3-Diarization\nstreaming, GPU"
+  t3: "live_core + server.py\n(commit, gate, lanes)"
+  t1 -> t3
+  t2 -> t3
+}
+
+target: "**Target (x86 VPS, 2 cores, container)**" {
+  a1: "sherpa-onnx ASR (int8)\nParakeet v3 or Nemotron 3.5 streaming"
+  a2: "Diarizer, CPU runtime\nNeMo-Speech.cpp Q8 GGUF\nfallback: ONNX Runtime"
+  a3: "live_core + server (unchanged logic)\nno mx.gpu"
+  a4: "nginx-https + auth\nWebSocket, TLS for the mic"
+  a1 -> a3
+  a2 -> a3
+  a3 -> a4
+}
+
+today -> target: "swap runtimes\n(MLX has no fast x86 CPU path)"

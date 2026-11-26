@@ -1,0 +1,55 @@
+{
+  "normalization": "casefold, Unicode regex \\w+, specified filler removal, structural lines and tags removed",
+  "alignment": "rapidfuzz 3.14.6 global Levenshtein; exact and substitution aligned pairs direct; nearest gap-fill, tie left",
+  "bootstrap": "50 contiguous equal-as-possible reference blocks; insertions assigned preceding ref word (prefix first); 10000 paired random.Random draws seed 20261116, interpolated 2.5/97.5 percentiles",
+  "word_outcome_A_vs_Gemini": {
+    "reference_words": 13084,
+    "hypothesis_words": 14812,
+    "S": 1838,
+    "D": 273,
+    "I": 2001,
+    "errors": 4112,
+    "wer": 0.3142769795169673
+  },
+  "word_outcome_B_vs_Gemini": {
+    "reference_words": 13084,
+    "hypothesis_words": 13544,
+    "S": 1710,
+    "D": 708,
+    "I": 1168,
+    "errors": 3586,
+    "wer": 0.27407520635891164
+  },
+  "wer_delta_A_minus_B": 0.040201773158055676,
+  "wer_delta_ci95": [
+    0.024306258875500242,
+    0.058239293212986536
+  ],
+  "speaker_transfer": {
+    "A_words": 14812,
+    "B_words": 13544,
+    "A_leaves": 25,
+    "direct_words": 13314,
+    "direct_coverage": 0.9830183106910809,
+    "exact_match_direct_words": 11584,
+    "exact_match_coverage": 0.8552864737152983,
+    "substitution_direct_words": 1730,
+    "gap_filled_words": 230,
+    "roundtrip_agree": 14277,
+    "roundtrip_total": 14812,
+    "roundtrip_agreement": 0.963880637321091,
+    "reverse_exact_agree": 11575,
+    "reverse_exact_total": 11583,
+    "leaf_order_monotonic": true,
+    "A_speaker_changes": 726,
+    "B_speaker_changes": 478,
+    "A_speaker_runs": 727,
+    "B_speaker_runs": 479
+  },
+  "undetermined": [
+    "Gemini is not human ground truth; WER is disagreement with reference",
+    "Speaker correctness and cross-leaf identity are not evaluated",
+    "Direct substitution and gap-fill policies, alignment tie-breaks, bootstrap insertion attribution and percentile convention are underspecified in the spec",
+    "Round-trip is correlated with forward projection and not independent speaker validation"
+  ]
+}

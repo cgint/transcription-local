@@ -1,0 +1,55 @@
+direction: down
+
+browser: "Browser Client (index.html)" {
+  style.fill: "#eef2ff"
+  capture: "Mic (AudioWorklet) or Audio File\n16 kHz mono PCM chunks"
+  viz: "Level Strip + Mel Spectrogram\nLive loudness-gate slider"
+}
+
+ws: "Local Server (server.py — WebSocket + Single MLX Worker Thread)" {
+  style.fill: "#f8fafc"
+
+  ring: "Audio Ring Buffer" {
+    style.fill: "#f1f5f9"
+  }
+
+  asr_loop: "ASR Path (every 0.5 s)\nDecode last 10 s with Parakeet Ultra\nCommit via LocalAgreement-2\n(median ~1.0 s delay)" {
+    style.fill: "#dbeafe"
+  }
+
+  diar_loop: "Diarization Path (streaming)\nNemotron-3-Diarization (low latency)\nOptional voice priming + name-from-intro\n(~0.8 s delay)" {
+    style.fill: "#dcfce7"
+  }
+
+  post: "Attribution & Cleanup" {
+    style.fill: "#f3e8ff"
+    gate: "Loudness Gate (35 dB below p90)\nDistant speech -> Background lane"
+    rescue: "Neighbour Rule\nRescues quiet turn-start words"
+    turns: "Pause-Rule Turn Formatting\nParagraphs + quiet first-word check"
+    gate -> rescue -> turns
+  }
+
+  ring -> asr_loop
+  ring -> diar_loop
+  asr_loop -> post.gate: "committed words + timestamps"
+  diar_loop -> post.gate: "active speaker slots"
+}
+
+views: "Browser Views & Export" {
+  style.fill: "#f8fafc"
+  lanes: "Speaker Lanes\nOne column per speaker + grey Background lane" {
+    style.fill: "#e0f2fe"
+  }
+  dict: "Only-Me View (?only=me)\nSingle column filtered to primed user slot" {
+    style.fill: "#dcfce7"
+  }
+  replay: "Replay & Takes Workbench (replay.html)\nCompare recipes side-by-side + blind A/B" {
+    style.fill: "#fef9c3"
+  }
+}
+
+browser.capture -> ws.ring: "WebSocket binary PCM"
+ws.post.turns -> views.lanes: "JSON word + label events"
+ws.post.turns -> views.dict: "same stream, filtered view"
+ws.ring -> views.replay: "saved session audio (opt-in)"
+views.lanes -> browser.viz: "word dots + gate threshold"

@@ -1,0 +1,212 @@
+{
+  "inputs": {
+    "fluid": "transcripts/test-ot-fluid-mlx-8bit-full.json",
+    "ultra_mlx": "transcripts/test-ot-ultra-mlx-selcukkubur-full.json",
+    "ultra_hex": "sample-meeting_transcript.md",
+    "v3_fullfile": "transcripts/test-ot-combine-spkref-parakeetv3-tokens.json",
+    "gemini_ref": "private Gemini meeting transcript"
+  },
+  "stage1_20s_determinism": {
+    "same_text": true,
+    "same_tokens": true,
+    "monotonic_timestamps": true,
+    "timestamps_in_0_20s5": true,
+    "determinism_ok": true,
+    "tokens": 96,
+    "words": 50
+  },
+  "ref_words": 13066,
+  "wer": {
+    "fluid_8bit_official": {
+      "wer": 0.2717,
+      "S": 1668,
+      "D": 739,
+      "I": 1143,
+      "n_ref": 13066
+    },
+    "ultra_mlx": {
+      "wer": 0.274,
+      "S": 1684,
+      "D": 701,
+      "I": 1195,
+      "n_ref": 13066
+    },
+    "ultra_hex": {
+      "wer": 0.2741,
+      "S": 1690,
+      "D": 716,
+      "I": 1175,
+      "n_ref": 13066
+    },
+    "v3_fullfile": {
+      "wer": 0.2849,
+      "S": 1705,
+      "D": 1031,
+      "I": 986,
+      "n_ref": 13066
+    }
+  },
+  "bootstrap_ci95_seed_20261116": {
+    "fluid_vs_ultra_mlx": {
+      "diff_wer": -0.0023,
+      "ci95": [
+        -0.007,
+        0.0024
+      ],
+      "block_wins_losses_ties": {
+        "wins": 25,
+        "losses": 20,
+        "ties": 5
+      }
+    },
+    "fluid_vs_ultra_hex": {
+      "diff_wer": -0.0024,
+      "ci95": [
+        -0.0078,
+        0.0032
+      ],
+      "block_wins_losses_ties": {
+        "wins": 25,
+        "losses": 21,
+        "ties": 4
+      }
+    },
+    "fluid_vs_v3": {
+      "diff_wer": -0.0132,
+      "ci95": [
+        -0.0285,
+        0.0027
+      ],
+      "block_wins_losses_ties": {
+        "wins": 34,
+        "losses": 14,
+        "ties": 2
+      }
+    }
+  },
+  "per_ref_word_matrix_fluid_vs_ultra_mlx": {
+    "both_right": 10427,
+    "fluid_only_right": 232,
+    "ultra_only_right": 254,
+    "both_wrong": 2153,
+    "note": "ref position counted as an error for a model if Levenshtein editops(hyp, ref) replace/insert it; *_only_right = that model right, other wrong"
+  },
+  "runs_ge3_words_vs_gemini": {
+    "deletion_runs": {
+      "fluid": 52,
+      "ultra_mlx": 43
+    },
+    "insertion_runs": {
+      "fluid": 52,
+      "ultra_mlx": 50
+    }
+  },
+  "term_counts_normalized": {
+    "fluid": {
+      "eh": 31,
+      "halt": 30,
+      "gell": 4,
+      "net": 0,
+      "ned": 0,
+      "i": 3,
+      "ja": 195,
+      "mhm": 0,
+      "qwen": 0
+    },
+    "ultra_mlx": {
+      "eh": 32,
+      "halt": 32,
+      "gell": 4,
+      "net": 0,
+      "ned": 0,
+      "i": 3,
+      "ja": 172,
+      "mhm": 0,
+      "qwen": 0
+    },
+    "gemini": {
+      "eh": 31,
+      "halt": 21,
+      "gell": 4,
+      "net": 0,
+      "ned": 0,
+      "i": 3,
+      "ja": 263,
+      "mhm": 0,
+      "qwen": 0
+    }
+  },
+  "term_counts_raw_fillers": {
+    "fluid": {
+      "mhm": 0,
+      "ja": 60
+    },
+    "ultra_mlx": {
+      "mhm": 0,
+      "ja": 65
+    },
+    "gemini": {
+      "mhm": 0,
+      "ja": 67
+    }
+  },
+  "word_start_ts_delta_fluid_vs_ultra_mlx": {
+    "n_fluid_words": 13306,
+    "n_ultra_words": 13388,
+    "method": "Levenshtein opcodes on normalized words; deltas only on exact 'equal' pairs with |dt|<=2s",
+    "n_exact_equal_pairs": 12533,
+    "stats": {
+      "n_matched": 12529,
+      "median_abs_ms": 0.0,
+      "p95_abs_ms": 80.0,
+      "mean_signed_ms": -3.2,
+      "pct_within_100ms": 99.14,
+      "pct_within_200ms": 99.6,
+      "pct_within_250ms": 99.66
+    }
+  },
+  "seam_integrity_105s": {
+    "fluid": {
+      "seam_windows_s": 510,
+      "seam_words": 1163,
+      "interior_words": 12143,
+      "seam_words_per_s": 2.2804,
+      "interior_words_per_s": 2.4292,
+      "seam_adjacent_dup_words": 6,
+      "seam_adjacent_dup_rate": 0.005164,
+      "interior_adjacent_dup_words": 31,
+      "interior_adjacent_dup_rate": 0.002553,
+      "seam_gaps_gt_2s": 26,
+      "interior_gaps_gt_2s": 192
+    },
+    "ultra_mlx": {
+      "seam_windows_s": 510,
+      "seam_words": 1176,
+      "interior_words": 12212,
+      "seam_words_per_s": 2.3059,
+      "interior_words_per_s": 2.443,
+      "seam_adjacent_dup_words": 8,
+      "seam_adjacent_dup_rate": 0.006809,
+      "interior_adjacent_dup_words": 28,
+      "interior_adjacent_dup_rate": 0.002293,
+      "seam_gaps_gt_2s": 23,
+      "interior_gaps_gt_2s": 197
+    },
+    "note": "gaps>2s and adjacent duplicates computed on the FULL ordered word sequence, then classified by seam (±5s of a 105s boundary) vs interior"
+  },
+  "runtime_and_memory": {
+    "fluid": {
+      "load_s": 0.56,
+      "decode_s": 43.047,
+      "rtf": 0.0078,
+      "peak_rss_mb": 1644.8,
+      "mlx_peak_mb": 3168.5
+    },
+    "ultra_mlx": {
+      "load_s": 0.8,
+      "decode_s": 24.1,
+      "rtf": 0.0044
+    },
+    "audio_dur_s": 5508.8
+  }
+}

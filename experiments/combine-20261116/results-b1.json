@@ -1,0 +1,48 @@
+{
+  "n_ref": 13066,
+  "n_a": 14794,
+  "n_b": 13525,
+  "unlabelled_a_tokens": 0,
+  "leaves": 25,
+  "wer_a": 0.31448033062911374,
+  "sdi_a": [
+    1843,
+    269,
+    1997
+  ],
+  "wer_b": 0.27407010561763356,
+  "sdi_b": [
+    1690,
+    716,
+    1175
+  ],
+  "wer_diff_a_minus_b": 0.04041022501148018,
+  "ci95_diff": [
+    0.024619172180335436,
+    0.05847145488029466
+  ],
+  "blocks_b_better": 37,
+  "blocks_a_better": 13,
+  "direct_coverage": 0.9832162661737524,
+  "roundtrip_agreement": 0.9618088414221981,
+  "leaf_monotonic": true,
+  "turns_a": 726,
+  "turns_b": 478,
+  "robust": {
+    "wer_fillers_kept": {
+      "A": 0.3324,
+      "B": 0.2812
+    },
+    "wer_bf16_alone": 0.3549,
+    "bf16_tags_on_parakeet": {
+      "direct_coverage": 0.984,
+      "roundtrip_agreement": 0.9449,
+      "turns_src": 989,
+      "turns_b": 522
+    },
+    "substitutions_only_rate": {
+      "A": 0.1411,
+      "B": 0.1293
+    }
+  }
+}

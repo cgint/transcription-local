@@ -1,0 +1,13 @@
+[project]
+name = "fluid-mlx"
+version = "0.1.0"
+description = "Fluid Speech Pro (MLX) decode experiment"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "huggingface-hub",
+    "mlx>=0.27",
+    "mlx-audio>=0.4.2",
+    "parakeet-mlx>=0.7",
+    "rapidfuzz",
+]

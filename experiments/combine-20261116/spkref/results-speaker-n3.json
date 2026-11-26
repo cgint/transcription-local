@@ -1,0 +1,49 @@
+{
+  "mode": "n3",
+  "ref_words": 13021,
+  "ref_words_with_speaker": 12882,
+  "ref_speakers": 3,
+  "common_words": 10632,
+  "A": {
+    "word_match": 0.8603,
+    "spk_acc_own": 0.703,
+    "spk_acc_common": 0.7081,
+    "outcome_word_and_spk": 0.6053
+  },
+  "B1": {
+    "word_match": 0.8954,
+    "spk_acc_own": 0.7006,
+    "spk_acc_common": 0.7077,
+    "outcome_word_and_spk": 0.6279,
+    "spk_acc_only_this": 0.6184,
+    "n_only_this": 912,
+    "A_spk_acc_only_A_vs_this": 0.5835,
+    "n_only_A_vs_this": 461
+  },
+  "B3": {
+    "word_match": 0.8954,
+    "spk_acc_own": 0.7009,
+    "spk_acc_common": 0.7069,
+    "outcome_word_and_spk": 0.6281,
+    "spk_acc_only_this": 0.6305,
+    "n_only_this": 912,
+    "A_spk_acc_only_A_vs_this": 0.5835,
+    "n_only_A_vs_this": 461
+  },
+  "ci_spk_common_B1_minus_A": [
+    -0.0011,
+    0.0001
+  ],
+  "ci_outcome_B1_minus_A": [
+    0.0161,
+    0.0294
+  ],
+  "ci_spk_common_B3_minus_A": [
+    -0.0042,
+    0.0015
+  ],
+  "ci_outcome_B3_minus_A": [
+    0.0153,
+    0.0306
+  ]
+}

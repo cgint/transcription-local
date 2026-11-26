@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Speaker Lanes</title>
+<style>
+:root { --bg: #fbfbfa; --fg: #1d1d1b; --muted: #6b6b66; --line: #e3e3de; --card: #ffffff; --soft: #f1f1ee;
+  --c0: #2f6fdb; --c1: #12a17f; --c2: #d99400; --c3: #c2417a; --c4: #7a5cd6; --c5: #3c8f3c; --c6: #b8572e; --c7: #4b7f9c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #141413; --fg: #ececea; --muted: #9a9a94; --line: #2c2c2a; --card: #1b1b1a; --soft: #232321;
+  --c0: #6b9cf0; --c1: #3cc7a2; --c2: #f0b43c; --c3: #e06a9e; --c4: #a189ec; --c5: #6cc06c; --c6: #e08a5c; --c7: #7fb2cf; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+h1 { font-size: 17px; margin: 0 12px 0 0; }
+button, label.btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+button.primary { background: var(--c0); border-color: var(--c0); color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
+input[type=file] { display: none; }
+.status { font-size: 13px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: middle; }
+.dot.rec { background: #e0453a; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.gate { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+#lvl { width: 100%; height: 90px; display: block; }
+.gctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; margin-top: 6px; }
+.gctl input { width: 180px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 6px; vertical-align: -1px; }
+.sw.dash { background: none; border-top: 2px dashed var(--fg); height: 0; width: 14px; }
+.spec { padding-top: 4px; }
+#wf { width: 100%; height: 200px; display: block; border-radius: 4px; background: #000; image-rendering: pixelated; }
+.faxis { position: relative; height: 16px; font-size: 10px; color: var(--muted); }
+.faxis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.spec select { font: inherit; font-size: 12px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.lane { background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; }
+.lane h2 { margin: 0; padding: 9px 12px; font-size: 14px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: text; }
+.lane.bg { opacity: .6; } .lane.bg h2 { cursor: help; }
+.lane h2 i { width: 10px; height: 10px; border-radius: 50%; }
+.lane h2 .talk { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; opacity: 0; transition: opacity .2s; }
+.lane h2 .talk.on { opacity: 1; }
+.lane h2 small { color: var(--muted); font-weight: normal; }
+.lane h2 small.pm { border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; font-size: 11px; }
+.body { height: 52vh; min-height: 220px; overflow-y: auto; padding: 10px 12px; scroll-behavior: smooth; }
+.body p { margin: 0 0 8px; padding-left: 9px; border-left: 3px solid color-mix(in srgb, var(--lc) 40%, transparent); color: var(--muted); }
+.body p.cur { color: var(--lc); border-left-color: var(--lc); }
+.body .nb { text-decoration: underline dotted; text-underline-offset: 3px; }
+.body p .t { font-size: 11px; color: var(--muted); margin-right: 6px; }
+.turns { display: none; } .turns.on { display: block; }
+#trn { width: 100%; height: 96px; display: block; }
+.body .bcw { font-size: 11px; opacity: .6; font-style: italic; }
+.body .chip { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin: 0 3px; white-space: nowrap; }
+.body .sus { color: #c2417a; font-size: 12px; cursor: help; margin-right: 2px; }
+.onlywrap { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.onlywrap[hidden] { display: none; }
+.mecol { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+body.only .mecol { display: block; }
+body.only #lanes, body.only .incoming, body.only .spec, body.only #turnbox, body.only #hint { display: none; }  /* dictation view: the text first; other voices' lanes/strips are not shown */
+.mehead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.mehead .grow { margin-left: auto; }
+.mebody { min-height: 220px; max-height: 52vh; overflow-y: auto; padding: 12px 14px; font-size: 17px; line-height: 1.6; }
+.mebody p { margin: 0 0 12px; }
+.mebody .none { color: var(--muted); font-size: 14px; }
+.mebody .err { color: #c2417a; font-size: 14px; }
+.empty { color: var(--muted); font-size: 14px; padding: 30px 4px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+.incoming { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 14px; color: var(--muted); min-height: 40px; }
+.incoming .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-right: 8px; }
+.incoming .partial { font-style: italic; opacity: .7; }
+footer { margin-top: 10px; font-size: 12px; color: var(--muted); }
+@media (max-width: 600px) { body { padding: 12px; } .body { height: 40vh; } }
+</style></head><body>
+<header>
+  <h1>Live Speaker Lanes</h1>
+  <button id="mic" class="primary">● Record microphone</button>
+  <label class="btn" for="file">▶ Play a file</label><input type="file" id="file" accept="audio/*">
+  <button id="go" hidden class="primary">▶ Start file</button>
+  <button id="stop" disabled>■ Stop</button>
+  <button id="dl" disabled>⤓ Transcript</button>
+  <a href="http://127.0.0.1:8771/replay" target="_blank" rel="noopener" title="Start with: uv run python replay_server.py" style="font-size:13px;color:var(--accent);text-decoration:none;margin-left:8px">Replay &amp; Takes</a>
+  <label class="onlywrap" id="onlywrap" hidden title="Dictation view: only the words of the primed own voice; other voices, TV and background are hidden (the server still transcribes them)"><input type="checkbox" id="onlyme"> Only me</label>
+</header>
+<div class="status"><span><span class="dot" id="dot"></span><span id="state">idle</span></span>
+  <span id="time"></span><span id="delay"></span></div>
+<p id="hint" class="status">Say your name at the start (“Ich bin …” / “I'm …”) and it will name your lane. Click a lane title to rename.</p>
+<div class="gate">
+  <canvas id="lvl" height="90"></canvas>
+  <div class="gctl"><label for="gap">Gate: ignore speech more than <b id="gapv">35</b> dB below the room's speakers</label>
+    <input type="range" id="gap" min="10" max="60" step="1" value="35">
+    <span id="gth" class="status"></span>
+    <span class="status"><i class="sw" style="background:var(--c0)"></i>passes · <i class="sw" style="background:var(--muted)"></i>gated / background · <i class="sw dash"></i>gate</span></div>
+</div>
+<div class="gate turns" id="turnbox">
+  <canvas id="trn" height="96"></canvas>
+  <div class="status" id="tleg"></div>
+</div>
+<div class="gate spec">
+  <div class="faxis" id="faxis"></div>
+  <canvas id="wf" height="200"></canvas>
+  <div class="status">Spectrogram (FFT 2048, 50 Hz – 8 kHz,
+    <select id="scale"><option value="mel">mel scale</option><option value="log">log scale</option><option value="linear">linear scale</option></select>):
+    newest at the top, flowing down (~10 s). Left edge: <i class="sw" style="background:var(--c0)"></i>level passes gate · <i class="sw" style="background:var(--muted)"></i>below gate</div>
+</div>
+<div class="lanes" id="lanes"><div class="empty" id="empty">Lanes appear as soon as someone speaks.</div></div>
+<div class="mecol" id="mecol">
+  <div class="mehead"><b id="mename">Only me</b><span class="status" id="meign"></span>
+    <button id="mecopy" class="grow">Copy text</button></div>
+  <div class="mebody" id="mebody"><span class="none">Your words appear here as soon as the server has attributed them to you (about a second after you say them). Nothing else is shown.</span></div>
+</div>
+<div class="incoming"><span class="lbl">being attributed…</span><span id="unl"></span> <span class="partial" id="partial"></span></div>
+<footer>Runs locally: audio goes only to this machine's server (Parakeet v3 + Nemotron-3-Diarization, mlx-audio).</footer>
+<audio id="player" hidden></audio>
+<script>
+const $ = id => document.getElementById(id);
+const words = {}, lanes = {}, names = {};
+let ws, ctx, src, node, stream, lastSpk = null, t0 = 0, timer, mode = null, audioS = 0;
+let me = null, onlyMe = false, defaultDone = false, meIgnored = 0, meLast = null; const meParas = [], PARA_GAP = 2.0;  // only-me view: my words in paragraphs (rule = only_me.py)
+const BG = -1;  // background / unclear (diarizer heard nobody under the word, or below the loudness gate)
+let turnsMode = "off"; const trace = {}, tevs = [];   // trace[slot] = [[t, sound, claim, hold], ...]; tevs = turn events
+const levels = [];          // [audio time s, dBFS] per 0.1 s chunk sent
+const ticks = [];           // [word mid time s, dB, spk] per labelled word
+let sent = 0, gateTh = null; const VIEW = 20;  // seconds shown
+// --- waterfall spectrogram (client-side FFT via AnalyserNode) ---
+let analyser = null, wfTimer = null;
+const FMIN = 50, FMAX = 8000, GUTTER = 6, ROW_MS = 50;  // 200 px / 20 rows/s = 10 s
+const CMAP = (() => { const st = [[0,0,4],[40,11,84],[101,21,110],[159,42,99],[212,72,66],[245,125,21],[250,193,39],[252,255,164]];
+  const m = []; for (let i = 0; i < 256; i++) { const f = i / 255 * (st.length - 1), k = Math.min(st.length - 2, Math.floor(f)), t = f - k;
+    m.push(st[k].map((v, j) => Math.round(v + (st[k + 1][j] - v) * t))); } return m; })();
+let SCALE = "mel";  // mel (speech standard) | log | linear
+const mel = f => 2595 * Math.log10(1 + f / 700), imel = m => 700 * (Math.pow(10, m / 2595) - 1);
+const toU = f => SCALE === "log" ? Math.log(f / FMIN) / Math.log(FMAX / FMIN)
+  : SCALE === "mel" ? (mel(f) - mel(FMIN)) / (mel(FMAX) - mel(FMIN)) : (f - FMIN) / (FMAX - FMIN);
+const fromU = u => SCALE === "log" ? FMIN * Math.pow(FMAX / FMIN, u)
+  : SCALE === "mel" ? imel(mel(FMIN) + u * (mel(FMAX) - mel(FMIN))) : FMIN + u * (FMAX - FMIN);
+const fx = (f, W) => GUTTER + toU(f) * (W - GUTTER);
+function axis() { const el = $("faxis"), W = el.clientWidth; el.innerHTML = "";
+  for (const f of [100, 300, 500, 1000, 2000, 4000, 8000]) { const sp = document.createElement("span"); sp.style.left = fx(f, W) + "px"; if (f === 8000) sp.style.transform = "translateX(-100%)";
+    sp.textContent = f >= 1000 ? f / 1000 + " kHz" : f + " Hz"; el.appendChild(sp); } }
+function wfRow() {
+  const c = $("wf"), g = c.getContext("2d"), W = c.width, H = c.height;
+  if (!analyser || !W) return;  // hidden (only-me view) -> zero-width canvas
+  const bins = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins);
+  const hz = (ctx.sampleRate / 2) / bins.length, row = g.createImageData(W, 1), dpr = devicePixelRatio, gut = GUTTER * dpr;
+  for (let x = 0; x < W; x++) {
+    let v = 0;
+    if (x >= gut) {  // interpolate between FFT bins (smooth low end; no added resolution)
+      const b = fromU((x - gut) / (W - gut)) / hz, i = Math.min(bins.length - 2, Math.floor(b)), t = b - i;
+      v = Math.round(bins[i] * (1 - t) + bins[i + 1] * t); }
+    const [r, gg, b] = CMAP[v]; row.data.set([r, gg, b, 255], x * 4);
+  }
+  const last = levels[levels.length - 1], pass = last && gateTh != null && last[1] >= gateTh;
+  const cs = getComputedStyle(document.documentElement), gc = pass ? cs.getPropertyValue("--c0").trim() : "#555";
+  g.drawImage(c, 0, 0, W, H - 1, 0, 1, W, H - 1);  // flow down by one row
+  g.putImageData(row, 0, 0);
+  g.fillStyle = gc; g.fillRect(0, 0, gut - dpr, 1);
+}
+function wfFit() { const c = $("wf"); c.width = Math.round(c.clientWidth * devicePixelRatio); c.height = 200;
+  c.getContext("2d").fillStyle = "#000"; c.getContext("2d").fillRect(0, 0, c.width, c.height); axis(); }
+function wfStart() { wfFit();
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0;
+  analyser.minDecibels = -100; analyser.maxDecibels = -25; src.connect(analyser);
+  clearInterval(wfTimer); wfTimer = setInterval(wfRow, ROW_MS); }
+function chunkDb(buf) { let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i]; return 10 * Math.log10(e / buf.length + 1e-12); }
+function draw() {
+  const c = $("lvl"), g = c.getContext("2d"), W = c.width = c.clientWidth * devicePixelRatio, H = c.height = 90 * devicePixelRatio;
+  const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
+  const now = sent / 16000, t0v = Math.max(0, now - VIEW), x = t => (t - t0v) / VIEW * W, y = d => H - (Math.max(-80, Math.min(0, d)) + 80) / 80 * H;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = col("--muted"); g.font = `${10 * devicePixelRatio}px sans-serif`;
+  for (const d of [-20, -40, -60]) { g.globalAlpha = .25; g.fillRect(0, y(d), W, 1); g.globalAlpha = .7; g.fillText(d + " dB", 4, y(d) - 3); }
+  g.globalAlpha = 1;
+  const bw = Math.max(1, 0.1 / VIEW * W - 1);
+  for (const [t, d] of levels) { if (t < t0v) continue;
+    g.fillStyle = gateTh != null && d >= gateTh ? col("--c0") : col("--muted"); g.globalAlpha = gateTh != null && d >= gateTh ? .85 : .45;
+    g.fillRect(x(t - 0.1), y(d), bw, H - y(d)); }
+  g.globalAlpha = 1;
+  for (const [t, d, k] of ticks) { if (t < t0v) continue; g.fillStyle = color(k).startsWith("var") ? col(color(k).slice(4, -1)) : color(k);
+    g.beginPath(); g.arc(x(t), y(d), 3.2 * devicePixelRatio, 0, 7); g.fill(); }
+  if (gateTh != null) { g.strokeStyle = col("--fg"); g.setLineDash([6 * devicePixelRatio, 4 * devicePixelRatio]); g.lineWidth = 1.5 * devicePixelRatio;
+    g.beginPath(); g.moveTo(0, y(gateTh)); g.lineTo(W, y(gateTh)); g.stroke(); g.setLineDash([]); }
+}
+function drawTurns() {
+  if (turnsMode === "off") return;
+  const c = $("trn"), g = c.getContext("2d"), W = c.width = c.clientWidth * devicePixelRatio, H = c.height = 96 * devicePixelRatio;
+  const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim(), dpr = devicePixelRatio;
+  const now = sent / 16000, t0v = Math.max(0, now - VIEW), x = t => (t - t0v) / VIEW * W;
+  const slots = Object.keys(trace).map(Number).sort((a, b) => a - b), rh = H / Math.max(3, slots.length);
+  g.clearRect(0, 0, W, H); g.font = `${10 * dpr}px sans-serif`;
+  slots.forEach((k, i) => {
+    const top = i * rh, base = top + rh - 3 * dpr, hgt = rh - 8 * dpr, c0 = col(`--c${k % 8}`);
+    g.fillStyle = col("--soft"); g.fillRect(0, top + 1, W, rh - 2);
+    const rows = trace[k].filter(r => r[0] >= t0v - 0.2);
+    for (const r of rows) {               // sound (VAD): light bar; claim: line; hold: thin line
+      const xx = x(r[0] - 0.2), w = Math.max(1, 0.2 / VIEW * W);
+      if (r[1]) { g.globalAlpha = .28; g.fillStyle = c0; g.fillRect(xx, top + 2, w, rh - 4); g.globalAlpha = 1; }
+    }
+    if (rows.length && rows[0][2] !== null) {
+      for (const [idx, lw, al] of [[3, 1, .45], [2, 2, 1]]) { g.strokeStyle = c0; g.globalAlpha = al; g.lineWidth = lw * dpr; g.beginPath();
+        rows.forEach((r, j) => { const xx = x(r[0] - 0.1), yy = base - (r[idx] || 0) * hgt; j ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }); g.stroke(); }
+      g.globalAlpha = 1; }
+    g.fillStyle = col("--muted"); g.fillText(names[k] || `Speaker ${k + 1}`, 4 * dpr, top + 10 * dpr);
+  });
+  for (const e of tevs) {
+    const i = slots.indexOf(e.spk); if (i < 0) continue; const top = i * rh, tt = e.kind === "turn_end" ? e.stop : e.kind === "backchannel" ? e.start : e.onset;
+    if (tt < t0v) continue; g.fillStyle = col("--fg"); const xx = x(tt);
+    if (e.kind === "turn_end") { g.fillRect(xx, top + 2, 2 * dpr, rh - 4); }
+    else if (e.kind === "interrupt") { g.fillStyle = "#e0453a"; g.beginPath(); g.moveTo(xx, top + 3 * dpr); g.lineTo(xx + 5 * dpr, top + 12 * dpr); g.lineTo(xx - 5 * dpr, top + 12 * dpr); g.fill(); }
+    else if (e.kind === "backchannel") { g.strokeStyle = col("--fg"); g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(xx, top + rh / 2, 3.5 * dpr, 0, 7); g.stroke(); }
+    else if (e.kind === "turn_start") { g.beginPath(); g.moveTo(xx, top + 3 * dpr); g.lineTo(xx + 6 * dpr, top + 8 * dpr); g.lineTo(xx, top + 13 * dpr); g.fill(); }
+  }
+}
+const color = k => k === BG ? "var(--muted)" : `var(--c${k % 8})`;
+
+const WORKLET = `class Tap extends AudioWorkletProcessor {
+  constructor() { super(); this.buf = new Float32Array(1600); this.n = 0; }
+  process(inputs) { const ch = inputs[0][0]; if (ch) for (let i = 0; i < ch.length; i++) {
+      this.buf[this.n++] = ch[i]; if (this.n === 1600) { this.port.postMessage(this.buf.slice(0)); this.n = 0; } }
+    return true; } }
+registerProcessor('tap', Tap);`;
+
+function lane(spk) {
+  if (lanes[spk]) return lanes[spk];
+  $("empty")?.remove();
+  const d = document.createElement("div"); d.className = "lane"; d.style.setProperty("--lc", color(spk));
+  const title = spk === BG ? "Background / unclear" : `Speaker ${spk + 1}`;
+  d.innerHTML = `<h2 title="${spk === BG ? "Speech the diarizer attributes to nobody (e.g. distant voices) — not in the transcript" : "Click to rename"}"><i style="background:${color(spk)}"></i><span class="nm">${title}</span><small></small><span class="talk" style="background:${color(spk)}"></span></h2><div class="body"></div>`;
+  if (spk === BG) { d.classList.add("bg"); d.style.order = 99; }
+  else d.querySelector("h2").onclick = () => { const n = prompt("Name for this speaker:", names[spk] || ""); if (n) setName(spk, n, "manual"); };
+  $("lanes").appendChild(d);
+  return lanes[spk] = { el: d, body: d.querySelector(".body"), talk: d.querySelector(".talk"), p: null, last: 0 };
+}
+function setName(spk, n, how) { names[spk] = n; const L = lane(spk); L.el.querySelector(".nm").textContent = n;
+  const sm = L.el.querySelector("small"); sm.textContent = how === "intro" ? "· from introduction" : how === "primed" ? "primed" : "";
+  sm.classList.toggle("pm", how === "primed");
+  sm.title = how === "primed" ? "Named from the start: this voice was primed into the diarizer from a stored clip (server --prime)" : ""; }
+const mmss = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function place(w) {
+  const L = lane(w.spk);
+  if ((w.para !== undefined && w.spk !== BG ? w.para : lastSpk !== w.spk) || !L.p) {
+    L.p = document.createElement("p"); L.p.innerHTML = `<span class="t">${mmss(w.s)}</span>`; L.body.appendChild(L.p);
+  }
+  L.body.querySelectorAll("p.cur").forEach(p => p.classList.remove("cur")); L.p.classList.add("cur");
+  const sp = document.createElement("span"); sp.textContent = w.w; sp.dataset.id = w.id; w.node = sp;
+  if (w.filled) { sp.className = "nb"; sp.title = "No speaker detected under this word; attached to the closest speaker word"; }
+  L.p.append(sp, " ");
+  L.last = performance.now(); lastSpk = w.spk;
+  L.body.scrollTop = L.body.scrollHeight;
+  w.el?.remove();
+}
+const meText = () => meParas.map(p => p.join(" ")).join("\n\n");
+function addMe(w) {  // w.me from the server: this word is the primed voice's. New paragraph: a turn of mine ended (w.para), else after a pause (no turn signal)
+  const first = meLast === null, np = first || (w.para != null ? w.para : w.s - meLast.e >= PARA_GAP), body = $("mebody");
+  if (first) body.textContent = "";
+  if (np) { meParas.push([]); body.appendChild(document.createElement("p")); }
+  meParas[meParas.length - 1].push(w.w); body.lastChild.append(document.createTextNode(w.w + " ")); meLast = w; body.scrollTop = body.scrollHeight;
+}
+function setOnly(on) { onlyMe = on; document.body.classList.toggle("only", on); $("onlyme").checked = on; if (!on && analyser) wfFit(); }  // the spectrogram was hidden: re-measure it
+function onlyFail() { $("mebody").innerHTML = `<span class="err">Only me needs a primed voice: start the server with --prime-dir (or --prime NAME=clip.wav). Nothing is shown rather than other people's words.</span>`; }
+function applyMe(m, def) {  // from /info at load and from the config event: the toggle exists only if a voice is primed
+  me = m; $("onlywrap").hidden = !m; if (m) { $("mename").textContent = "Only " + m.name; if (def && !defaultDone) setOnly(true); defaultDone = true; }  // the server's default applies once per page load: a user who unchecked stays unchecked at the next Record
+  else if (onlyMe) onlyFail();
+}
+function renderUnlabelled() { $("unl").textContent = Object.values(words).filter(w => w.spk == null).map(w => w.w).join(" "); }
+
+function onEvents(evs) {
+  for (const e of evs) {
+    if (e.type === "word") { words[e.id] = { ...e, spk: null }; }
+    else if (e.type === "config") { applyMe(e.me, e.only_me); turnsMode = e.turns; $("turnbox").classList.toggle("on", turnsMode !== "off");
+      $("tleg").innerHTML = turnsMode === "off" ? "" : `<span>Turn strip (${turnsMode}): shaded = voice detected on the speaker's masked channel` +
+        (turnsMode === "kuroko" ? ", thick line = Kuroko “claims the floor”, thin = “holds the floor”" : "") +
+        ` · <b>▍</b> turn ended · <b style="color:#e0453a">▲</b> interruption · <b>▸</b> turn start` + (turnsMode === "kuroko" ? " · <b>○</b> backchannel" : "") + "</span>"; }
+    else if (e.type === "trace") { for (const [i, k] of e.slots.entries()) { const a = trace[k] = trace[k] || [];
+        for (const r of e.rows) a.push([r[0], r[1][i], r[2] ? r[2][i] : null, r[3] ? r[3][i] : null]); if (a.length > 200) a.splice(0, a.length - 200); } }
+    else if (e.type === "tev") { tevs.push(e); if (tevs.length > 300) tevs.shift(); }
+    else if (e.type === "bc") { const L = e.over != null && e.over >= 0 ? lane(e.over) : null;
+      for (const id of e.ids) { const w = words[id]; if (w) { w.bc = true; w.node?.classList.add("bcw"); } }
+      if (L && !e.late) { const chip = document.createElement("span"); chip.className = "chip"; chip.textContent = "↩ " + (e.text || (names[e.spk] || `Speaker ${e.spk + 1}`));
+        chip.title = `${names[e.spk] || "Speaker " + (e.spk + 1)} made a short listener sound (backchannel) at ${mmss(e.start)} — the turn continues`;
+        (L.p || L.body).append(chip, " "); } }
+    else if (e.type === "sus") { const n = words[e.id]?.node; if (n) { const m = document.createElement("span"); m.className = "sus"; m.textContent = "◇";
+        m.title = "Speaker change without a turn end, interruption or turn start nearby — worth re-checking"; n.before(m); } }
+    else if (e.type === "label") { const w = words[e.id]; if (w) { w.spk = e.spk; w.db = e.db; w.filled = e.filled; w.para = e.para; w.me = e.me; place(w);
+      if (e.me) addMe(w); else if (e.me === false) { meIgnored++; $("meign").textContent = `· ignored ${meIgnored} word${meIgnored === 1 ? "" : "s"} (other voices / background)`; }
+      ticks.push([(w.s + w.e) / 2, e.db, e.spk]); if (ticks.length > 400) ticks.shift(); } }
+    else if (e.type === "partial") $("partial").textContent = e.text;
+    else if (e.type === "name") setName(e.spk, e.name, e.primed ? "primed" : "intro");
+    else if (e.type === "error") fail(new Error(e.message));
+    else if (e.type === "stats") { audioS = e.audio_s; gateTh = e.gate_th;
+      $("gth").textContent = `→ gate at ${e.gate_th.toFixed(0)} dBFS`;
+      $("delay").textContent = `text ready to ${Math.max(0, e.audio_s - e.text_until).toFixed(1)} s ago · speakers ${Math.max(0, e.audio_s - e.spk_until).toFixed(1)} s ago · compute ${e.asr_ms + e.diar_ms} ms`; }
+    else if (e.type === "done") finish();
+  }
+  renderUnlabelled();
+}
+
+async function start(kind, file) {
+  mode = kind; $("mic").disabled = true; $("stop").disabled = false; $("dl").disabled = false;
+  ws = new WebSocket(`ws://${location.host}/ws`); ws.binaryType = "arraybuffer";
+  ws.onmessage = m => onEvents(JSON.parse(m.data));
+  await new Promise(r => ws.onopen = r);
+  meParas.length = 0; meLast = null; meIgnored = 0; $("meign").textContent = ""; $("mebody").innerHTML = `<span class="none">Your words appear here as soon as the server has attributed them to you. Nothing else is shown.</span>`;
+  levels.length = 0; ticks.length = 0; sent = 0; gateTh = null; tevs.length = 0; for (const k in trace) delete trace[k];
+  ws.send(JSON.stringify({ type: "gate", gap: +$("gap").value }));
+  ctx = new AudioContext({ sampleRate: 16000 });
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+  node = new AudioWorkletNode(ctx, "tap");
+  node.port.onmessage = e => { if (ws.readyState === 1) ws.send(e.data.buffer);
+    sent += e.data.length; levels.push([sent / 16000, chunkDb(e.data)]); if (levels.length > 600) levels.shift(); };
+  if (kind === "mic") {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    src = ctx.createMediaStreamSource(stream); src.connect(node);
+  } else {
+    const p = $("player"); p.src = URL.createObjectURL(file);
+    src = ctx.createMediaElementSource(p); src.connect(node); src.connect(ctx.destination);
+    p.onended = () => stop(); await p.play();
+  }
+  wfStart();
+  t0 = performance.now(); $("dot").classList.add("rec"); $("state").textContent = kind === "mic" ? "recording" : "playing file";
+  timer = setInterval(() => { draw(); drawTurns(); $("time").textContent = mmss((performance.now() - t0) / 1000);
+    Object.values(lanes).forEach(L => L.talk.classList.toggle("on", performance.now() - L.last < 1500)); }, 250);
+}
+function stop() {
+  if (!ws) return; $("stop").disabled = true; $("state").textContent = "finishing…";
+  stream?.getTracks().forEach(t => t.stop()); $("player").pause(); src?.disconnect();
+  setTimeout(() => ws.readyState === 1 && ws.send("stop"), 300);
+}
+function finish() {
+  clearInterval(timer); clearInterval(wfTimer); analyser = null; $("dot").classList.remove("rec"); $("state").textContent = "done";
+  ctx?.close(); ws?.close(); ws = null; $("mic").disabled = false; $("partial").textContent = "";
+}
+const fail = e => { console.error(e); finish(); $("state").textContent = "error: " + (e.message || e); };
+$("mic").onclick = () => start("mic").catch(fail);
+let picked = null;
+$("file").onchange = e => { picked = e.target.files[0]; if (picked) { $("go").hidden = false; $("state").textContent = "ready: " + picked.name; } };
+$("go").onclick = () => { $("go").hidden = true; start("file", picked).catch(fail); };
+$("stop").onclick = stop;
+$("gap").oninput = e => { $("gapv").textContent = e.target.value;
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "gate", gap: +e.target.value })); };
+window.addEventListener("resize", () => { draw(); drawTurns(); axis(); }); draw(); axis();
+$("scale").onchange = e => { SCALE = e.target.value; axis(); };
+$("onlyme").onchange = e => setOnly(e.target.checked);
+$("mecopy").onclick = async () => { const t = meText(), b = $("mecopy");
+  try { await navigator.clipboard.writeText(t); } catch (_) { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); }
+  b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy text", 1200); };
+// page load: does the server have a primed voice? (/info) — only then the toggle exists; ?only=me or server --only-me opens in only-me view (fail closed without a voice)
+const wantOnly = new URLSearchParams(location.search).get("only") === "me";
+if (wantOnly) setOnly(true);
+fetch("/info").then(r => r.json()).then(i => { if (i.me) applyMe(i.me, i.only_me || wantOnly); else if (wantOnly) onlyFail(); }).catch(() => wantOnly && onlyFail());
+$("dl").onclick = () => {
+  if (onlyMe) {  // dictation view: my words only, no speaker labels
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([`# Live transcript — only ${me ? me.name : "me"}\n\n` + meText() + "\n"], { type: "text/markdown" }));
+    a.download = "live-transcript-only-me.md"; a.click(); return; }
+  const all = Object.values(words).sort((a, b) => a.id - b.id), bg = all.filter(w => w.spk === BG).length;
+  let md = `# Live transcript\n\n` + (bg ? `_${bg} background/unclear words not included._\n` : ""), cur = null;
+  for (const w of all.filter(w => w.spk !== BG)) {
+    if (w.bc && cur != null) { md += `(↩ ${names[w.spk] || "Speaker " + (w.spk + 1)}: ${w.w}) `; continue; }  // listener sound: inline, does not split the holder's turn
+    if (w.spk !== cur || w.para) { md += `\n\n**${w.spk == null ? "?" : names[w.spk] || "Speaker " + (w.spk + 1)}** (${mmss(w.s)}): `; cur = w.spk; }
+    md += w.w + " ";
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md.trim() + "\n"], { type: "text/markdown" }));
+  a.download = "live-transcript.md"; a.click();
+};
+</script></body></html>

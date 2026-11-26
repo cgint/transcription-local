@@ -1,0 +1,20 @@
+direction: down
+
+in: Inputs (private) {
+  a: "**30B MLX 4-bit**\nwords + chunk-local speaker tags"
+  p: "**Parakeet Ultra**\nwords only"
+}
+
+align: "**ALIGN**\nB1 word alignment (chosen)\nB2 LLM free text (fails)\nB3 LLM per sentence" {style.fill: "#e8f4ea"}
+in.a -> align
+in.p -> align
+b: "**B** — Parakeet words + transferred tags" {style.fill: "#e8f4ea"}
+align -> b
+
+score: Scoring {
+  w: "**Words**\nWER vs Gemini transcript"
+  s: "**Speakers**\nvs independent reference\n(Parakeet v3 timestamps + sherpa-onnx diarization)"
+}
+in.a -> score: "A (MLX alone)"
+b -> score
+score -> v: "**Verdict**: B better words, speakers hold up\nhuman listen = final check"

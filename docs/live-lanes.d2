@@ -1,0 +1,34 @@
+direction: down
+browser: "**Browser page**\nmic or file → 16 kHz PCM (0.1 s chunks)" {style.fill: "#eef3fd"}
+server: "**Local server** (aiohttp, MLX worker thread)" {
+  diar: "**Nemotron-3-Diarization**\nstreaming, ~1 s → who speaks when"
+  asr: "**Parakeet TDT v3**\nlast 10 s every 0.5 s → words + times"
+  commit: "**Commit**\ntwo decodes agree (or 4 s old)"
+  assign: "**Word → speaker**\nmajority speaker under the word"
+  name: "**Name finder**\n\"Ich bin …\" in first words"
+  asr -> commit -> assign
+  diar -> assign
+  assign -> name
+  turns: "**Turn signal** (ONNX, CPU, `--turns`)" {style.fill: "#fdf6e3"
+    vad: "**Silero VAD**\nmono + per speaker"
+    mask: "**Pseudo-channels**\naudio × speaker activity"
+    kur: "**Kuroko** (only `kuroko`)\nclaim / hold per speaker"
+    rules: "**Timing rules**\nturn start/end, interruption,\nbackchannel"
+    mask -> vad -> rules
+    mask -> kur -> rules
+  }
+  diar -> turns.mask: activity
+  turns.rules -> commit: "pause → flush (--flush)"
+  turns.rules -> assign: "quiet turn-start word → speaker"
+}
+lanes: "**Lanes**\none column per person, words in their colour" {style.fill: "#e9f7f2"}
+browser -> server: WebSocket audio
+server -> lanes: JSON events (word, label, name, partial, trace, tev, bc, sus)
+llm: "**LLM correction pass** (evaluated, not adopted)\nlocal ≤ 9B via HTTP, async, off the MLX thread" {
+  style.stroke-dash: 4
+  ov: "**Overlay store** (append-only)\nword ids, old → new, model, prompt, context, version\nsource words never change"
+  guard: "**Guard**\nwindow, ≤ 3 words, letters similarity ≥ 0.6"
+  guard -> ov
+}
+server.commit -> llm.guard: "words (replay: `eval_llm.py`)" {style.stroke-dash: 4}
+llm.ov -> lanes: "projection (not wired)" {style.stroke-dash: 4}

@@ -1,0 +1,49 @@
+{
+  "mode": "auto",
+  "ref_words": 13021,
+  "ref_words_with_speaker": 12872,
+  "ref_speakers": 14,
+  "common_words": 10628,
+  "A": {
+    "word_match": 0.8603,
+    "spk_acc_own": 0.6813,
+    "spk_acc_common": 0.6835,
+    "outcome_word_and_spk": 0.5869
+  },
+  "B1": {
+    "word_match": 0.8954,
+    "spk_acc_own": 0.6797,
+    "spk_acc_common": 0.6833,
+    "outcome_word_and_spk": 0.6092,
+    "spk_acc_only_this": 0.6374,
+    "n_only_this": 910,
+    "A_spk_acc_only_A_vs_this": 0.6304,
+    "n_only_A_vs_this": 460
+  },
+  "B3": {
+    "word_match": 0.8954,
+    "spk_acc_own": 0.681,
+    "spk_acc_common": 0.6823,
+    "outcome_word_and_spk": 0.6104,
+    "spk_acc_only_this": 0.6648,
+    "n_only_this": 910,
+    "A_spk_acc_only_A_vs_this": 0.6304,
+    "n_only_A_vs_this": 460
+  },
+  "ci_spk_common_B1_minus_A": [
+    -0.0061,
+    0.0048
+  ],
+  "ci_outcome_B1_minus_A": [
+    0.0134,
+    0.0311
+  ],
+  "ci_spk_common_B3_minus_A": [
+    -0.0044,
+    0.0015
+  ],
+  "ci_outcome_B3_minus_A": [
+    0.0167,
+    0.031
+  ]
+}

@@ -1,0 +1,22 @@
+direction: down
+
+in: "**Input**\nany audio/video file\n+ START / END (optional)\n+ names.json (optional)" { style.fill: "#eef3ff" }
+cut: "**ffmpeg cut** (once, from the original)\ncut.wav (16 kHz mono) · audio.m4a (AAC)"
+an: "**analyse.py** (MLX, one model at a time)" {
+  asr: "Parakeet TDT v3\nwords + timestamps"
+  dia: "Nemotron-3-Diarization\nspeaker segments (offline)"
+  join: "speakers numbered by first appearance\nword → speaker: max overlap,\nelse nearest within 1 s, else grey\nnames from names.json"
+  asr -> join
+  dia -> join
+}
+json: "**demo.json**\nspeakers · segments · words" { style.fill: "#fff6e0" }
+page: "**build_page.py**\ndemo.html: self-contained, offline,\naudio embedded (base64)" { style.fill: "#e6f7ee" }
+vid: "**render_video.py**\nPlaywright steps window.renderAt(t) at 25 fps\nscreenshots → ffmpeg + audio.m4a" { style.fill: "#e6f7ee" }
+mp4: "**demo.mp4** 1280x720" { style.fill: "#e6f7ee" }
+
+in -> cut
+cut -> an
+an -> json
+json -> page
+page -> vid
+vid -> mp4

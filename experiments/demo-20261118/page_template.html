@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root { --bg:#0f1218; --panel:#171c25; --line:#2a3140; --fg:#e8ebf0; --mut:#8b93a3; --unl:#8a8f98; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+#app { display:flex; flex-direction:column; height:100vh; max-width:1280px; margin:0 auto; padding:14px 18px 12px; gap:10px; }
+header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+header h1 { font-size:17px; font-weight:600; margin:0; letter-spacing:.01em; }
+#play { width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:14px; cursor:pointer; flex:none; }
+#play:hover { border-color:var(--mut); }
+#clock { font-variant-numeric:tabular-nums; color:var(--mut); font-size:14px; min-width:96px; }
+#legend { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+.chip { display:flex; align-items:center; gap:7px; padding:4px 11px 4px 9px; border:1px solid var(--line); border-radius:999px; font-size:14px; color:var(--mut); background:var(--panel); transition:none; }
+.chip i { width:11px; height:11px; border-radius:50%; background:var(--c); opacity:.35; flex:none; }
+.chip.on { color:var(--fg); border-color:var(--c); box-shadow:0 0 0 1px var(--c) inset, 0 0 12px -2px var(--c); }
+.chip.on i { opacity:1; box-shadow:0 0 8px var(--c); }
+#tlwrap { display:grid; grid-template-columns: 138px 1fr; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px 6px 12px; flex:none; }
+#tl { position:relative; cursor:pointer; user-select:none; touch-action:none; }
+.row { position:relative; height:24px; }
+#rl div { height:24px; font-size:13px; line-height:24px; color:var(--c); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:8px; text-align:right; }
+.bar { position:absolute; top:5px; height:14px; border-radius:3px; background:var(--c); opacity:.3; }
+.bar.past { opacity:.85; }
+.bar.act { opacity:1; box-shadow:0 0 0 1.5px #fff inset, 0 0 8px var(--c); }
+#axis { position:relative; height:18px; margin-top:2px; border-top:1px solid var(--line); }
+#axis b { position:absolute; top:0; font-weight:400; font-size:11px; color:var(--mut); transform:translateX(-50%); font-variant-numeric:tabular-nums; }
+#axis b::before { content:""; position:absolute; left:50%; top:-3px; width:1px; height:4px; background:var(--line); }
+#ph { position:absolute; top:-2px; bottom:20px; width:2px; background:#fff; box-shadow:0 0 6px #fff; pointer-events:none; z-index:3; left:0; }
+#tx { position:relative; flex:1; min-height:0; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+#txin { position:absolute; left:0; right:0; top:0; padding:150px 22px 200px; will-change:transform; }
+.turn { display:grid; grid-template-columns:150px 1fr; gap:14px; margin:0 0 10px; align-items:baseline; }
+.who { font-size:14px; font-weight:600; color:var(--c); text-align:right; padding-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.txt { font-size:24px; line-height:1.38; }
+.w { color:var(--c); opacity:.38; border-radius:4px; padding:0 1px; cursor:pointer; }
+.w.past { opacity:.92; }
+.w.now { opacity:1; background:color-mix(in srgb, var(--c) 38%, transparent); box-shadow:0 0 0 2px color-mix(in srgb, var(--c) 38%, transparent); }
+.fade { position:absolute; left:0; right:0; height:70px; pointer-events:none; z-index:2; }
+.fade.t { top:0; background:linear-gradient(var(--panel), transparent); }
+.fade.b { bottom:0; background:linear-gradient(transparent, var(--panel)); }
+#hint { color:var(--mut); font-size:12px; text-align:center; flex:none; }
+.render #play, .render #hint { display:none; }
+@media (max-width:760px) { .turn { grid-template-columns:1fr; gap:0 } .who { text-align:left } .txt { font-size:19px } #legend { margin-left:0 } }
+</style></head><body>
+<div id="app">
+  <header>
+    <button id="play" title="Play / pause (space)" aria-label="Play">▶</button>
+    <h1 id="title"></h1><span id="clock"></span>
+    <div id="legend"></div>
+  </header>
+  <div id="tlwrap"><div id="rl"></div><div><div id="tl"><div id="rows"></div><div id="axis"></div><div id="ph"></div></div></div></div>
+  <div id="tx"><div id="txin"></div><div class="fade t"></div><div class="fade b"></div></div>
+  <div id="hint">Click timeline or word to seek · Space = play/pause · simultaneous bars = overlapping speech · speaker detection is automatic</div>
+</div>
+<audio id="a" preload="auto" src="data:audio/mp4;base64,__AUDIO__"></audio>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const DUR = D.meta.duration, UNL = D.meta.unlabelled_color || "#8a8f98";
+const SP = Object.fromEntries(D.speakers.map(s => [s.id, s]));
+const $ = id => document.getElementById(id);
+const a = $("a");
+const fmt = s => { s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+if (new URLSearchParams(location.search).has("render")) document.body.classList.add("render");
+$("title").textContent = document.title;
+
+// legend
+const chips = {};
+for (const s of D.speakers) { const c = document.createElement("div"); c.className = "chip"; c.style.setProperty("--c", s.color);
+  c.innerHTML = "<i></i>"; c.append(s.name); $("legend").appendChild(c); chips[s.id] = c; }
+
+// display only: bridge gaps < 0.3 s between same-speaker segments (bars + "speaking" state)
+function mergeGaps(segs, gap) {
+  const out = [];
+  for (const g of segs.slice().sort((x, y) => x.s - y.s)) {
+    const l = out[out.length - 1];
+    if (l && g.s - l.e < gap) l.e = Math.max(l.e, g.e); else out.push({ ...g });
+  }
+  return out;
+}
+// timeline rows + bars
+const bars = [];
+for (const s of D.speakers) {
+  const r = document.createElement("div"); r.className = "row";
+  $("rows").appendChild(r); const l = document.createElement("div"); l.textContent = s.name; l.style.setProperty("--c", s.color); $("rl").appendChild(l);
+  for (const g of mergeGaps(D.segments.filter(g => g.spk === s.id), 0.3)) {
+    const b = document.createElement("div"); b.className = "bar"; b.style.setProperty("--c", s.color);
+    b.style.left = (g.s / DUR * 100) + "%"; b.style.width = Math.max(0.15, (g.e - g.s) / DUR * 100) + "%"; r.appendChild(b); bars.push({ el: b, g, spk: s.id });
+  }
+}
+{ const step = DUR > 600 ? 60 : DUR > 180 ? 30 : DUR > 60 ? 10 : 5;
+  for (let t = 0; t <= DUR + 1e-6; t += step) { const b = document.createElement("b"); b.textContent = fmt(t); b.style.left = (t / DUR * 100) + "%"; $("axis").appendChild(b); } }
+
+// transcript: turns of consecutive words with the same speaker
+const words = D.words.map((w, i) => ({ ...w, i }));
+const txin = $("txin");
+let turn = null, cur = null;
+for (const w of words) {
+  if (!turn || cur !== w.spk) {
+    turn = document.createElement("div"); turn.className = "turn";
+    const col = w.spk ? SP[w.spk].color : UNL; turn.style.setProperty("--c", col);
+    turn.innerHTML = `<div class="who"></div><div class="txt"></div>`; turn.firstChild.textContent = w.spk ? SP[w.spk].name : "?";
+    txin.appendChild(turn); cur = w.spk;
+  }
+  const sp = document.createElement("span"); sp.className = "w"; sp.textContent = w.w; sp.dataset.i = w.i;
+  sp.onclick = () => seek(w.s);
+  turn.lastChild.append(sp, " "); w.el = sp;
+}
+// cumulative line anchors need layout: read offsetTop lazily
+const starts = words.map(w => w.s);
+function wordAt(t) { // last word with start <= t (or 0)
+  let lo = 0, hi = words.length - 1, r = 0;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (starts[m] <= t) { r = m; lo = m + 1; } else hi = m - 1; }
+  return r;
+}
+const tx = $("tx");
+function anchorY(t) { const w = words[wordAt(t)]; if (!w) return 0; return w.el.offsetTop + w.el.offsetParent.offsetTop + w.el.offsetHeight / 2; }
+function scrollFor(t) { // deterministic: box-filter of the per-line target over the last 0.7 s
+  let y = 0; const N = 9; for (let k = 0; k < N; k++) y += anchorY(t - k * 0.08); y /= N;
+  return Math.max(0, y - tx.clientHeight * 0.42);
+}
+
+let lastNow = -1;
+function renderAt(t) {
+  t = Math.min(Math.max(t, 0), DUR);
+  $("ph").style.left = (t / DUR * 100) + "%";
+  $("clock").textContent = fmt(t) + " / " + fmt(DUR);
+  const act = {};
+  for (const b of bars) {
+    const on = t >= b.g.s && t < b.g.e, past = t >= b.g.e;
+    b.el.classList.toggle("act", on); b.el.classList.toggle("past", past && !on); if (on) act[b.spk] = true;
+  }
+  for (const id in chips) chips[id].classList.toggle("on", !!act[id]);
+  let now = -1;
+  for (const w of words) {
+    const isPast = t >= w.e, isNow = t >= w.s && t < Math.max(w.e, w.s + 0.15);
+    w.el.classList.toggle("past", isPast && !isNow); w.el.classList.toggle("now", isNow);
+    if (isNow) now = w.i;
+  }
+  const ty = scrollFor(t);
+  txin.style.transform = `translateY(${-ty}px)`;
+  return { t, active: Object.keys(act), now, nowWord: now >= 0 ? words[now].w : null, scroll: ty };
+}
+window.renderAt = renderAt;
+window.demoInfo = () => ({ dur: DUR, words: words.length, speakers: D.speakers.length });
+
+function seek(t) { a.currentTime = Math.min(Math.max(t, 0), DUR); renderAt(a.currentTime); }
+let raf = null;
+const loop = () => { renderAt(a.currentTime); raf = requestAnimationFrame(loop); };
+function toggle() { if (a.paused) a.play(); else a.pause(); }
+$("play").onclick = toggle;
+a.addEventListener("play", () => { $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "Pause"); cancelAnimationFrame(raf); loop(); });
+a.addEventListener("pause", () => { $("play").textContent = "▶"; $("play").setAttribute("aria-label", "Play"); cancelAnimationFrame(raf); renderAt(a.currentTime); });
+a.addEventListener("ended", () => { $("play").textContent = "▶"; cancelAnimationFrame(raf); renderAt(DUR); });
+document.addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); toggle(); } });
+let drag = false;
+const seekEv = e => { const r = $("tl").getBoundingClientRect(); seek((e.clientX - r.left) / r.width * DUR); };
+$("tl").addEventListener("pointerdown", e => { drag = true; $("tl").setPointerCapture(e.pointerId); seekEv(e); });
+$("tl").addEventListener("pointermove", e => { if (drag) seekEv(e); });
+$("tl").addEventListener("pointerup", () => { drag = false; });
+window.addEventListener("resize", () => renderAt(a.currentTime));
+renderAt(0);
+document.fonts && document.fonts.ready.then(() => renderAt(a.currentTime));
+</script></body></html>

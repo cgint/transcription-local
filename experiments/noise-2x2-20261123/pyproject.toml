@@ -1,0 +1,12 @@
+[project]
+name = "noise-2x2-20261123"
+version = "0.1.0"
+description = "2x2 noise stress test: Raw vs Inworld-isolated x Parakeet Ultra vs Fluid 8-bit"
+requires-python = ">=3.11"
+dependencies = [
+    "inworld-voice-isolation>=1.0.0",
+    "soundfile>=0.14.0",
+]
+
+[tool.uv]
+package = false

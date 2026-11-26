@@ -1,0 +1,34 @@
+{
+  "words": 13525,
+  "time_direct": 0.9394,
+  "C-sherpa": {
+    "unassigned_filled": 395,
+    "diar_secs": 260.2,
+    "peak_rss_gib": null,
+    "speakers": 3,
+    "main_speakers_ge5pct": 3,
+    "word_shares": [
+      0.637,
+      0.187,
+      0.175
+    ],
+    "turns": 344,
+    "agree_with_B1_per_chunk": 0.6827
+  },
+  "C-nemo": {
+    "unassigned_filled": 463,
+    "diar_secs": 38.6,
+    "peak_rss_gib": 1.43,
+    "speakers": 4,
+    "main_speakers_ge5pct": 3,
+    "word_shares": [
+      0.437,
+      0.418,
+      0.145,
+      0.0
+    ],
+    "turns": 433,
+    "agree_with_B1_per_chunk": 0.9201
+  },
+  "cross_family_agreement_global": 0.6013
+}

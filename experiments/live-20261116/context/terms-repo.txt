@@ -1,0 +1,35 @@
+# Context condition (b): term list derived from this repo's own docs (model/tool names). Written without the Gemini reference.
+Qwen 3
+Qwen 3.5
+Parakeet
+Parakeet Ultra
+Nemotron
+Nemotron-3-Diarization
+MLX
+mlx-audio
+Hex
+GGUF
+llama.cpp
+Gemma
+Gemini
+Claude
+LLM
+ASR
+WER
+Diarization
+Sortformer
+NeMo
+Hugging Face
+Metal
+CUDA
+ONNX
+VAD
+Silero
+Kuroko
+sherpa-onnx
+WeSpeaker
+pyannote
+Docker
+VPS
+DGX
+uv

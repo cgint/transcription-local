@@ -1,0 +1,59 @@
+m4a: "sample-meeting.m4a — SHA-256 e27c0c35b2df — 87,956,139 samples @ 16 kHz — 91.62 min"
+pcm: "BF16 canonical PCM — full_16k.wav — sample-accurate"
+m4a -> pcm: "decode (libav)"
+
+grid: "Grid Driver (drive_mlx4.py) — 19 x 5-min M4A slices — max_tokens=8192"
+grid_results: "Grid Results — 16/19 success — 2 loops, 1 cap hit — 13,443 words — 18.31 GiB RSS"
+grid -> grid_results
+
+recover: "Recovery (targeted_mlx4.py) — metadata-driven interval selection — 150/75/37.5s sub-slices — PCM"
+recover_results: "Recovery Results — 4500-4800s needs rp=1.1 for 4575-4612.5s — all intervals covered — 0 gaps"
+recover -> recover_results
+
+m30: "30.5-min Contiguous — 1832.42-3664.84 s — single call — max_tokens=16384"
+m30_results: "30-min Results — 5,026 words — 7,629 tokens — EOS — 132 s wall-clock — 18.58 GiB RSS — 21.24 GiB MLX peak"
+m30 -> m30_results
+
+m91: "91-min Single Call — 0-5497.26 s — single call — max_tokens=16384"
+m91_results: "91-min Results — LOOP at word 2,569 — 3,933 observed tokens — 227 s wall-clock — 19.23 GiB RSS"
+m91 -> m91_results
+
+model: "nativ-community/Nemotron-3.5-Transcribe-30B-A4B-EA-4bit — rev c47153ca — EA evaluation checkpoint"
+runtime: "mlx-audio @ git 92decb7 — MLX 0.32.4 — Device(gpu,0) Metal — M4 Max 128 GiB"
+model -> grid
+model -> recover
+model -> m30
+model -> m91
+runtime -> grid
+runtime -> recover
+runtime -> m30
+runtime -> m91
+
+supervisor: "Supervisor (supervisor.py) — 120 GiB RSS ceiling (guardrail) — 20 GiB swap — fail-closed"
+supervisor -> grid: "monitors"
+supervisor -> recover: "monitors"
+supervisor -> m30: "monitors"
+supervisor -> m91: "monitors"
+
+detect: "EOS Detection (finish_detect.py) — EOS=token 11 — cap=max_tokens — loop=trigram/8-gram"
+detect -> grid
+detect -> recover
+detect -> m30
+detect -> m91
+
+context: "Context Guard — preflight+actual: prompt+max_tokens < 262,144 — fail-closed"
+context -> grid
+context -> recover
+context -> m30
+context -> m91
+
+rp: "repetition_penalty=1.1 — native LM parameter — resolves 4575-4612.5s loop"
+rp -> recover: "applied to"
+
+ledger: "Ledger — ledger.jsonl (19) — ledger-targeted.jsonl (recovery+30m+91m+exp)"
+results: "Results (docs/mlx4-meeting-results.md) — combined transcript — coverage manifest"
+grid_results -> ledger
+recover_results -> ledger
+m30_results -> ledger
+m91_results -> ledger
+ledger -> results

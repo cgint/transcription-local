@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay &amp; Takes</title>
+<style>
+:root {
+  --bg: #0f1117; --card: #1a1d27; --border: #2a2d3a;
+  --text: #e4e4e7; --muted: #9ca3af; --accent: #6366f1;
+  --ok: #22c55e; --err: #ef4444; --warn: #f59e0b;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+       background: var(--bg); color: var(--text); padding: 20px; }
+h1 { font-size: 18px; margin-bottom: 16px; }
+a { color: var(--accent); text-decoration: none; }
+.card { background: var(--card); border: 1px solid var(--border);
+        border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+.card h2 { font-size: 14px; margin-bottom: 8px; color: var(--muted);
+           text-transform: uppercase; letter-spacing: 0.5px; }
+label { display: block; margin: 6px 0 3px; font-size: 12px; color: var(--muted); }
+select, button, input[type=file] { font: inherit; }
+select, input[type=file] { width: 100%; padding: 6px 8px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+  margin-bottom: 8px; }
+button { padding: 8px 16px; background: var(--accent); color: #fff; border: 0;
+  border-radius: 6px; cursor: pointer; font-size: 13px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.secondary { background: var(--border); }
+audio { width: 100%; margin: 4px 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; background: var(--border); }
+.badge.ok { background: var(--ok); color: #000; }
+.badge.err { background: var(--err); }
+.badge.warn { background: var(--warn); color: #000; }
+.take-list, .comp-list { list-style: none; padding: 0; }
+.take-list li, .comp-list li { padding: 6px 0; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center; }
+.take-list li:last-child, .comp-list li:last-child { border-bottom: 0; }
+.diff { margin-top: 8px; padding: 8px; background: var(--bg);
+  border-radius: 6px; font-family: monospace; font-size: 12px;
+  white-space: pre-wrap; }
+.diff .del { color: var(--err); }
+.diff .ins { color: var(--ok); }
+.diff .rep { color: var(--warn); }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .sides { grid-template-columns: 1fr; } }
+.half { flex: 1 1 40%; min-width: 120px; }
+.blindview { border: 2px solid var(--warn); border-radius: 8px; }
+.blindview h2 { color: var(--warn); font-size: 16px; margin-bottom: 12px; }
+.vote-row { display: flex; gap: 8px; margin-top: 12px; }
+.side { background: var(--bg); border-radius: 6px; padding: 10px; }
+.side h3 { font-size: 13px; margin-bottom: 6px; }
+.side .text { font-size: 12px; color: var(--muted); margin-bottom: 6px;
+  max-height: 60px; overflow-y: auto; }
+.blind .side h3 { color: var(--warn); }
+.status-msg { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>Replay &amp; Takes <a href="/" style="font-size:12px">← live</a></h1>
+
+<!-- Blind A/B view (shown when ?comparison=<id> is present) -->
+<div id="blindView" class="card blindview hidden"></div>
+
+<!-- Upload -->
+<div class="card" id="uploadCard">
+  <h2>1 · Upload clip</h2>
+  <input type="file" id="clipFile" accept="audio/wav">
+  <div class="row">
+    <span id="clipStatus" class="status-msg"></span>
+  </div>
+  <audio id="clipAudio" controls class="hidden"></audio>
+</div>
+
+<!-- Recipe -->
+<div class="card" id="recipeCard">
+  <h2>2 · Pick recipe &amp; run</h2>
+  <div class="row">
+    <div class="half">
+      <label>Front end</label>
+      <select id="frontend"></select>
+    </div>
+    <div class="half">
+      <label>ASR</label>
+      <select id="asr"></select>
+    </div>
+  </div>
+  <div class="status-msg" id="recipeHint"></div>
+  <button id="runBtn" disabled>Run take</button>
+  <div class="status-msg" id="takeStatus"></div>
+</div>
+
+<!-- Takes -->
+<div class="card">
+  <h2>3 · Takes</h2>
+  <ul class="take-list" id="takeList"></ul>
+</div>
+
+<!-- Compare -->
+<div class="card">
+  <h2>4 · Compare</h2>
+  <div class="row">
+    <select id="leftTake"></select>
+    <span>vs</span>
+    <select id="rightTake"></select>
+    <button id="compareBtn" class="secondary">Compare</button>
+    <button id="blindBtn" class="secondary">Blind A/B</button>
+  </div>
+  <div id="compareResult"></div>
+</div>
+
+<script>
+const API = "/api/replay";
+let clipId = null;
+let takes = [];  // [{take_id, recipe, status, text, timing_ms}]
+
+async function j(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(API + path, opts);
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || r.status); }
+  return r.json();
+}
+
+// ---- 1: upload ----
+const clipFile = document.getElementById("clipFile");
+clipFile.addEventListener("change", async () => {
+  const f = clipFile.files[0];
+  if (!f) return;
+  const status = document.getElementById("clipStatus");
+  status.textContent = "Uploading…";
+  const r = await fetch(API + "/clips", { method: "POST", body: f });
+  if (!r.ok) { const e = await r.json(); status.textContent = "Error: " + (e.error || r.status); return; }
+  const body = await r.json();
+  clipId = body.clip_id;
+  status.textContent = `Clip ${clipId.slice(0,8)}… (${body.duration_ms} ms)`;
+  const audio = document.getElementById("clipAudio");
+  audio.src = `${API}/clips/${clipId}/audio`;
+  audio.classList.remove("hidden");
+  document.getElementById("runBtn").disabled = false;
+  refreshTakes();
+});
+
+// ---- config: front end + ASR selectors ----
+// The API reports availability per full recipe id (e.g. raw-ultra). A
+// (front, asr) combination is available iff its recipe id is available.
+let recipeAvail = {};  // {"raw-ultra": {available, reason}, ...}
+const FRONTS = [{ id: "raw", label: "Raw" }, { id: "inworld", label: "Inworld" }];
+const ASRS = [{ id: "ultra", label: "Ultra" }, { id: "fluid8", label: "Fluid 8-bit" }];
+
+function recipeFor(front, asr) { return front + "-" + asr; }
+function recipeInfo(rid) { return recipeAvail[rid] || { available: false, reason: "unknown" }; };
+
+function updateRecipeHint() {
+  const front = document.getElementById("frontend").value;
+  const asr = document.getElementById("asr").value;
+  const hint = document.getElementById("recipeHint");
+  const run = document.getElementById("runBtn");
+  if (!clipId) { hint.textContent = ""; run.disabled = true; return; }
+  const info = recipeInfo(recipeFor(front, asr));
+  if (info.available) {
+    hint.textContent = "";
+    run.disabled = false;
+  } else {
+    hint.textContent = "Unavailable: " + (info.reason || "no runtime");
+    run.disabled = true;
+  }
+}
+
+(async () => {
+  const cfg = await j("GET", "/config");
+  recipeAvail = cfg.recipes || {};
+  const fe = document.getElementById("frontend");
+  const asrSel = document.getElementById("asr");
+  for (const f of FRONTS) {
+    const o = document.createElement("option");
+    o.value = f.id; o.textContent = f.label; fe.appendChild(o);
+  }
+  for (const a of ASRS) {
+    const o = document.createElement("option");
+    o.value = a.id; o.textContent = a.label; asrSel.appendChild(o);
+  }
+  // default to the first available combination
+  let defaultFront = "raw", defaultAsr = "ultra";
+  for (const f of FRONTS) for (const a of ASRS) {
+    if (recipeInfo(recipeFor(f.id, a.id)).available) { defaultFront = f.id; defaultAsr = a.id; break; }
+  }
+  fe.value = defaultFront; asrSel.value = defaultAsr;
+  fe.addEventListener("change", updateRecipeHint);
+  asrSel.addEventListener("change", updateRecipeHint);
+  updateRecipeHint();
+  if (clipId) updateRecipeHint();
+})();
+
+// ---- 2: run take ----
+document.getElementById("runBtn").addEventListener("click", async () => {
+  const front = document.getElementById("frontend").value;
+  const asr = document.getElementById("asr").value;
+  const recipe = recipeFor(front, asr);
+  const status = document.getElementById("takeStatus");
+  status.textContent = "Running…";
+  document.getElementById("runBtn").disabled = true;
+  try {
+    const body = await j("POST", "/takes", { clip_id: clipId, recipe });
+    status.textContent = "Take " + body.take_id.slice(0, 8) + "… running";
+    pollTake(body.take_id);
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+    updateRecipeHint();
+  }
+});
+
+async function pollTake(takeId) {
+  const status = document.getElementById("takeStatus");
+  for (let i = 0; i < 600; i++) {
+    await new Promise(r => setTimeout(r, 200));
+    let body;
+    try { body = await j("GET", "/takes/" + takeId); } catch { continue; }
+    if (body.status === "done") {
+      status.textContent = "Done: " + (body.result?.text?.slice(0, 60) || "");
+      document.getElementById("runBtn").disabled = false;
+      refreshTakes();
+      return;
+    }
+    if (body.status === "failed") {
+      status.textContent = "Failed: " + (body.error || "");
+      document.getElementById("runBtn").disabled = false;
+      refreshTakes();
+      return;
+    }
+  }
+  status.textContent = "Timeout";
+  document.getElementById("runBtn").disabled = false;
+}
+
+// ---- 3: takes list ----
+async function refreshTakes() {
+  const ul = document.getElementById("takeList");
+  ul.innerHTML = "";
+  const leftSel = document.getElementById("leftTake");
+  const rightSel = document.getElementById("rightTake");
+  leftSel.innerHTML = ""; rightSel.innerHTML = "";
+  if (!clipId) return;
+  let clip;
+  try { clip = await j("GET", "/clips/" + clipId); } catch { return; }
+  for (const tid of clip.take_ids) {
+    let take;
+    try { take = await j("GET", "/takes/" + tid); } catch { continue; }
+    takes.push(take);
+    const li = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = take.recipe + (take.status === "done" ? ` · ${take.result?.text?.slice(0, 40) || ""}` : take.status);
+    const badge = document.createElement("span");
+    badge.className = "badge " + (take.status === "done" ? "ok" : take.status === "failed" ? "err" : "warn");
+    badge.textContent = take.status;
+    li.appendChild(label); li.appendChild(badge);
+    ul.appendChild(li);
+    if (take.status === "done") {
+      leftSel.add(new Option(take.recipe, tid));
+      rightSel.add(new Option(take.recipe, tid));
+    }
+  }
+}
+
+// ---- 4: compare ----
+async function compare(leftId, rightId, blind) {
+  const box = document.getElementById("compareResult");
+  box.innerHTML = '<div class="status-msg">Loading…</div>';
+  const body = await j("POST", "/comparisons", { left_take_id: leftId, right_take_id: rightId, blind });
+  const cid = body.comparison_id;
+  const comp = await j("GET", "/comparisons/" + cid);
+  renderComparison(box, comp, cid, blind);
+}
+
+document.getElementById("compareBtn").addEventListener("click", () => {
+  const l = document.getElementById("leftTake").value;
+  const r = document.getElementById("rightTake").value;
+  if (!l || !r || l === r) { alert("Pick two different takes"); return; }
+  compare(l, r, false).catch(e => document.getElementById("compareResult").innerHTML = "Error: " + e.message);
+});
+document.getElementById("blindBtn").addEventListener("click", async () => {
+  const l = document.getElementById("leftTake").value;
+  const r = document.getElementById("rightTake").value;
+  if (!l || !r || l === r) { alert("Pick two different takes"); return; }
+  try {
+    const body = await j("POST", "/comparisons", { left_take_id: l, right_take_id: r, blind: true });
+    const cid = body.comparison_id;
+    // Navigate to the dedicated blind view (hides upload/recipe/takes panels)
+    location.href = `/replay?comparison=${cid}`;
+  } catch (e) {
+    document.getElementById("compareResult").innerHTML = "Error: " + e.message;
+  }
+});
+
+function renderComparison(box, comp, cid, blind) {
+  const el = document.createElement("div");
+  if (blind && comp.vote === null) el.className = "blind";
+  const sides = document.createElement("div");
+  sides.className = "sides";
+  // shared playback position: when the user plays one side, the other side
+  // follows to the same time offset (independent players, synced on play).
+  const players = {};
+  for (const key of ["A", "B"]) {
+    const s = comp.sides[key];
+    const side = document.createElement("div");
+    side.className = "side";
+    const h3 = document.createElement("h3");
+    if (blind && comp.vote === null) {
+      h3.textContent = "Speaker " + key;
+    } else {
+      h3.textContent = "Speaker " + key + " · " + (s.recipe || "");
+    }
+    side.appendChild(h3);
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = `${API}/comparisons/${cid}/audio/${key}`;
+    players[key] = audio;
+    audio.addEventListener("timeupdate", () => {
+      const other = key === "A" ? players["B"] : players["A"];
+      if (other && Math.abs(other.currentTime - audio.currentTime) > 0.15) {
+        other.currentTime = audio.currentTime;
+      }
+    });
+    side.appendChild(audio);
+    if (s.text !== undefined) {
+      const p = document.createElement("div");
+      p.className = "text";
+      p.textContent = s.text;
+      side.appendChild(p);
+    }
+    if (s.timing_ms) {
+      const t = document.createElement("div");
+      t.className = "status-msg";
+      t.textContent = "decode " + s.timing_ms.decode + "ms · total " + s.timing_ms.total + "ms";
+      side.appendChild(t);
+    }
+    sides.appendChild(side);
+  }
+  el.appendChild(sides);
+  // diff
+  if (comp.diff) {
+    const div = document.createElement("div");
+    div.className = "diff";
+    for (const op of comp.diff) {
+      const span = document.createElement("span");
+      if (op.op === "equal") { span.textContent = op.a + " "; }
+      else if (op.op === "delete") { span.className = "del"; span.textContent = "−" + op.a + " "; }
+      else if (op.op === "insert") { span.className = "ins"; span.textContent = "+" + op.b + " "; }
+      else { span.className = "rep"; span.textContent = op.a + "→" + op.b + " "; }
+      div.appendChild(span);
+    }
+    el.appendChild(div);
+    const c = comp.counts;
+    const counts = document.createElement("div");
+    counts.className = "status-msg";
+    counts.textContent = `removed ${c.removed} · added ${c.added} · replaced ${c.replaced}`;
+    el.appendChild(counts);
+  }
+  // vote buttons
+  if (blind && comp.vote === null) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginTop = "8px";
+    for (const choice of ["A", "B", "tie"]) {
+      const btn = document.createElement("button");
+      btn.className = "secondary";
+      btn.textContent = "Pick " + choice;
+      btn.addEventListener("click", async () => {
+        const r = await fetch(`${API}/comparisons/${cid}/vote`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ choice })
+        });
+        const revealed = await r.json();
+        renderComparison(box, revealed, cid, true);
+      });
+      row.appendChild(btn);
+    }
+    el.appendChild(row);
+  }
+  if (comp.vote) {
+    const v = document.createElement("div");
+    v.className = "status-msg";
+    v.textContent = "Vote: " + comp.vote;
+    el.appendChild(v);
+  }
+  box.innerHTML = "";
+  box.appendChild(el);
+}
+
+// ---- blind A/B view (?comparison=<id>) ----
+// A dedicated view: hides the upload/recipe/takes/compare panels and shows a
+// neutral A/B player until a vote is cast; after voting, reveals the full
+// comparison (persisting across reload because the vote is stored server-side).
+async function loadBlindView(cid) {
+  const box = document.getElementById("blindView");
+  // hide the non-blind cards: upload, recipe, takes, compare
+  const hidePanels = () => {
+    for (const id of ["uploadCard", "recipeCard"]) {
+      const c = document.getElementById(id);
+      if (c) c.classList.add("hidden");
+    }
+    // takes card contains #takeList; compare card contains #compareResult
+    for (const marker of ["#takeList", "#compareResult"]) {
+      const el = document.querySelector(marker);
+      if (el) el.closest(".card")?.classList.add("hidden");
+    }
+  };
+  try {
+    const comp = await j("GET", "/comparisons/" + cid);
+    if (!comp.blind) { renderComparison(document.getElementById("compareResult"), comp, cid, false); return; }
+    hidePanels();
+    box.classList.remove("hidden");
+    const h2 = document.createElement("h2");
+    h2.textContent = "Blind A/B";
+    box.appendChild(h2);
+    if (comp.vote === null) {
+      // pre-vote: neutral players, no labels, no diff, no timing
+      const sides = document.createElement("div");
+      sides.className = "sides";
+      const players = {};
+      for (const key of ["A", "B"]) {
+        const side = document.createElement("div");
+        side.className = "side";
+        const lbl = document.createElement("h3");
+        lbl.textContent = "Speaker " + key;
+        side.appendChild(lbl);
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.src = `${API}/comparisons/${cid}/audio/${key}`;
+        players[key] = audio;
+        audio.addEventListener("timeupdate", () => {
+          const other = key === "A" ? players["B"] : players["A"];
+          if (other && Math.abs(other.currentTime - audio.currentTime) > 0.15)
+            other.currentTime = audio.currentTime;
+        });
+        side.appendChild(audio);
+        sides.appendChild(side);
+      }
+      box.appendChild(sides);
+      const hint = document.createElement("div");
+      hint.className = "status-msg";
+      hint.textContent = "Listen to both, then pick a winner.";
+      box.appendChild(hint);
+      const row = document.createElement("div");
+      row.className = "vote-row";
+      for (const choice of ["A", "B", "tie"]) {
+        const btn = document.createElement("button");
+        btn.textContent = choice === "tie" ? "Tie" : "" + choice;
+        btn.addEventListener("click", async () => {
+          row.querySelectorAll("button").forEach(b => b.disabled = true);
+          const r = await fetch(`${API}/comparisons/${cid}/vote`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ choice })
+          });
+          if (r.status === 409) {
+            // already voted (e.g. two tabs): fetch the revealed comparison
+            try {
+              const revealed = await j("GET", "/comparisons/" + cid);
+              box.innerHTML = "";
+              const h2b = document.createElement("h2");
+              h2b.textContent = "Blind A/B — revealed";
+              box.appendChild(h2b);
+              renderComparison(box, revealed, cid, true);
+            } catch (e2) {
+              row.innerHTML = "Error: " + e2.message;
+            }
+          } else if (r.ok) {
+            const revealed = await r.json();
+            box.innerHTML = "";
+            const h2b = document.createElement("h2");
+            h2b.textContent = "Blind A/B — revealed";
+            box.appendChild(h2b);
+            renderComparison(box, revealed, cid, true);
+          } else {
+            const e = await r.json().catch(() => ({}));
+            row.innerHTML = "Error: " + (e.error || r.status);
+            row.querySelectorAll("button").forEach(b => b.disabled = false);
+          }
+        });
+        row.appendChild(btn);
+      }
+      box.appendChild(row);
+    } else {
+      // post-vote: full revealed comparison (persists across reload)
+      renderComparison(box, comp, cid, true);
+    }
+  } catch (e) {
+    box.classList.remove("hidden");
+    box.textContent = "Error: " + e.message;
+  }
+}
+
+// bootstrap: if ?comparison=<id> is present, load the blind view
+(function () {
+  const params = new URLSearchParams(location.search);
+  const cid = params.get("comparison");
+  if (cid) loadBlindView(cid);
+})();
+</script>
+</body>
+</html>

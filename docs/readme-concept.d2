@@ -1,0 +1,47 @@
+direction: down
+
+audio: "Audio Input\n(Mic, Meeting Recording, or Audio File)" {
+  style.fill: "#eef2ff"
+}
+
+streams: "Two Specialized Local Models (in parallel)" {
+  style.fill: "#f8fafc"
+  asr: "Parakeet Ultra (MLX)\nWords + Word Timestamps\nFast, accurate, bilingual DE/EN" {
+    style.fill: "#dbeafe"
+  }
+  diar: "Nemotron-3-Diarization (100M)\nWho is speaking when\nGlobal speaker IDs + overlaps" {
+    style.fill: "#dcfce7"
+  }
+  prime: "Optional: Voice Priming\nShort enrolled clip fixes\nSlot 0 = Your Name" {
+    style.fill: "#fef9c3"
+  }
+  prime -> diar: "preload before speech"
+}
+
+merge: "Time-Overlap Alignment + Loudness Gate" {
+  style.fill: "#f3e8ff"
+  align: "Match each word to active speaker(s)"
+  gate: "Filter distant/next-room bleed -> Background lane"
+  align -> gate
+}
+
+outputs: "Outputs (100% Local)" {
+  style.fill: "#f8fafc"
+  lanes: "Live Speaker Lanes UI\nReal-time per-speaker columns" {
+    style.fill: "#e0f2fe"
+  }
+  onlyme: "Only-Me Dictation Mode\nYour words only; hides TV & other voices" {
+    style.fill: "#dcfce7"
+  }
+  offline: "Offline Transcript & Demo Video\nHTML player + 720p MP4 timeline" {
+    style.fill: "#fce7f3"
+  }
+}
+
+audio -> streams.asr: "16 kHz mono PCM"
+audio -> streams.diar: "16 kHz mono PCM"
+streams.asr -> merge.align: "timed words"
+streams.diar -> merge.align: "speaker timeline"
+merge.gate -> outputs.lanes
+merge.gate -> outputs.onlyme
+merge.gate -> outputs.offline

@@ -1,0 +1,18 @@
+[project]
+name = "mlx4-meeting"
+version = "0.1.0"
+description = "Isolated MLX 4-bit Nemotron Transcribe meeting speaker-attribution test (pinned mlx-audio rev 92decb7, MLX 0.32.4)"
+requires-python = ">=3.11"
+dependencies = [
+    "mlx==0.32.4",
+    # Pinned implementation exactly as the EA model card requires.
+    "mlx-audio[stt] @ git+https://github.com/Blaizzy/mlx-audio.git@92decb7577878ef8e9274c1a7e33084760be03aa",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
