@@ -16,6 +16,7 @@ Local speech-to-text now handles fast, mixed **German + English** speech surpris
 
 ## What You Get
 
+- **Standalone CLI ([`cgint/diarscribe`](https://github.com/cgint/diarscribe)):** Want just the clean offline Parakeet Ultra + Nemotron-3-Diarization pipeline as a simple CLI (`md` / `txt` / `json`)? It has been extracted to its own repository.
 - **Live per-speaker lanes in your browser:** Speak into one mic (or play a file) and watch each person's words appear in their own column in ~1 second.
 - **Voice priming:** Give it a short clip of your own voice once so your lane is named from the very first word — no awkward *"Hi, my name is..."* intro.
 - **"Only-me" dictation mode:** Hide other people in the room (and next-room bleed) to get a clean single-column transcript of only your words.
