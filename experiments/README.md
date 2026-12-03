@@ -11,6 +11,7 @@ virtualenvs or logs here — private data lives in gitignored `transcripts/`.
 | `meeting-speakers-20261111/` | 30B BF16 adaptive 5-min grid run | `docs/adaptive-run-results-2026-11-14.md` | archived snapshot |
 | `bf16-test-20261111/` | 30B BF16 clip tests | `docs/local-speech-models.md` | archived snapshot |
 | `rumble-20261118/` | Rumble-2-Flash (Reson8) vs Parakeet v3: runtimes, WER, CTC/aligner timestamps | `docs/local-speech-models.md` §1.7 | runnable (needs private audio) |
+| `demo-20261118/` | Offline HTML/MP4 speaker demo builder (ASR + diarization pipeline extracted to [`cgint/diarscribe`](https://github.com/cgint/diarscribe) / `~/dev/diarscribe`) | `experiments/demo-20261118/README.md` | demo renderer only; pipeline moved |
 | `coverage-audit/` | speaker coverage audit | `docs/speaker-coverage-audit.md` | archived snapshot |
 
 Archived snapshots were copied from `project/scratch/<name>/` (gitignored

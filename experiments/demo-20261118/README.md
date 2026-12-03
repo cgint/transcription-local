@@ -1,5 +1,7 @@
 # Speaker demo: recording → offline HTML page → MP4
 
+> **Extracted (2026-12-03):** The combined Parakeet Ultra + Nemotron-3-Diarization pipeline (`analyse.py` and the core attribution logic) has been extracted to its own standalone public repository: **[`cgint/diarscribe`](https://github.com/cgint/diarscribe)** (local checkout: `~/dev/diarscribe`). `make_demo.sh` now delegates ASR + diarization to `diarscribe` and keeps only the HTML/MP4 demo renderer here.
+
 Built 2026-11-18. Turns **any recording** (+ optional start/end, + optional names file) into
 
 1. **`demo.html`** — one self-contained offline page (audio embedded, no network): audio player, one timeline row per speaker (coloured bars, overlaps = simultaneous bars), a vertical playhead synced with playback, speaker chips that light up while that speaker is detected, and the full text in speaker colours (current word highlighted, auto-scroll). Click on the timeline (or on a word) seeks.
@@ -48,7 +50,7 @@ or `{"1": "Alice", "3": "Carol"}` (missing → `Speaker k`). Speaker ids come fr
 
 | Step | Command |
 |---|---|
-| analysis | `analyse.py cut.wav demo.json [--names n.json] [--min-speaker-seconds 1.0]` |
+| analysis | delegated to `diarscribe INPUT -f json -o diarscribe.json` (`https://github.com/cgint/diarscribe`) |
 | page | `build_page.py demo.json audio.m4a demo.html [--title T]` |
 | video | `render_video.py demo.html audio.m4a demo.mp4 [--fps 25 --width 1280 --height 720 --limit 5]` |
 | accuracy vs. a reference diarization | `check_accuracy.py demo.json REF.json --offset SECONDS` |
