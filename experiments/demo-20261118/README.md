@@ -44,7 +44,7 @@ or `{"1": "Alice", "3": "Carol"}` (missing → `Speaker k`). Speaker ids come fr
 
 ### Outputs (in OUTDIR)
 
-`cut.wav`, `audio.m4a`, `demo.json` (speakers, segments, words; times relative to the excerpt start), `demo.html` (~0.5 MB per minute, mostly audio), `demo.mp4`.
+`audio.m4a`, `diarscribe.json`, `demo.json` (speakers, segments, words; times relative to the excerpt start), `demo.html` (~0.5 MB per minute, mostly audio), `demo.mp4`.
 
 ### Single steps (same env: `uv run --project experiments/demo-20261118 python …`)
 

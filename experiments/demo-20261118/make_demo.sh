@@ -32,7 +32,7 @@ if command -v diarscribe >/dev/null 2>&1; then
 else
   uv run --project "${DIARSCRIBE_DIR:-$HOME/dev/diarscribe}" diarscribe "${DIAR_ARGS[@]}"
 fi
-RUN -c 'import json, pathlib, sys; from demo_core import to_demo_json
+PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" RUN -c 'import json, pathlib, sys; from demo_core import to_demo_json
 d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 out = to_demo_json(d, title=sys.argv[3], source=sys.argv[4], start=sys.argv[5], end=sys.argv[6])
 pathlib.Path(sys.argv[2]).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")' \
